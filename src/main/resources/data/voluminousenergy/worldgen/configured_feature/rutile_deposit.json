@@ -1,17 +1,31 @@
 {
   "type": "voluminousenergy:ve_ore_deposit_feature",
   "config": {
-    "ore_block_state": {
-      "type": "minecraft:simple_state_provider",
-      "state": {
-        "Name": "voluminousenergy:rutileore"
-      }
-    },
     "raw_block_state": {
       "type": "minecraft:simple_state_provider",
       "state": {
         "Name": "voluminousenergy:raw_rutile_block"
       }
-    }
+    },
+    "perimeter_targets": [
+      {
+        "state": {
+          "Name": "voluminousenergy:rutileore"
+        },
+        "target": {
+          "predicate_type": "minecraft:tag_match",
+          "tag": "minecraft:stone_ore_replaceables"
+        }
+      },
+      {
+        "state": {
+          "Name": "voluminousenergy:deepslate_rutile_ore"
+        },
+        "target": {
+          "predicate_type": "minecraft:tag_match",
+          "tag": "minecraft:deepslate_ore_replaceables"
+        }
+      }
+    ]
   }
 }

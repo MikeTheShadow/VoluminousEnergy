@@ -1,17 +1,22 @@
 {
   "type": "voluminousenergy:ve_ore_deposit_feature",
   "config": {
-    "ore_block_state": {
-      "type": "minecraft:simple_state_provider",
-      "state": {
-        "Name": "voluminousenergy:eighzo_ore"
-      }
-    },
     "raw_block_state": {
       "type": "minecraft:simple_state_provider",
       "state": {
         "Name": "voluminousenergy:raw_eighzo_block"
       }
-    }
+    },
+    "perimeter_targets": [
+      {
+        "state": {
+          "Name": "voluminousenergy:eighzo_ore"
+        },
+        "target": {
+          "predicate_type": "minecraft:block_match",
+          "block": "minecraft:end_stone"
+        }
+      }
+    ]
   }
 }
