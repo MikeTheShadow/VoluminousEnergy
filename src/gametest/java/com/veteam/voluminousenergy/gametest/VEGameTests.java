@@ -36,6 +36,7 @@ public class VEGameTests {
         RecipeTests.register(tests);
         FluidTests.register(tests);
         ItemTests.register(tests);
+        WorldgenTests.register(tests);
         return tests;
     }
 
