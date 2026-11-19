@@ -17,6 +17,8 @@ import com.veteam.voluminousenergy.persistence.SingleChunkFluid;
 import com.veteam.voluminousenergy.util.VEAttachments;
 import com.veteam.voluminousenergy.util.VEDataComponents;
 import com.veteam.voluminousenergy.util.records.ChunkFluidData;
+import com.veteam.voluminousenergy.world.feature.LakeMask;
+import com.veteam.voluminousenergy.world.feature.VEOreDepositFeature;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -25,8 +27,10 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.cow.MushroomCow;
@@ -42,6 +46,7 @@ import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.levelgen.feature.BlockReplacement;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -55,8 +60,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Crops, gases, piston behaviour, loot, the laser advancement, and the laser's draw (test plan
- * T2.17 for the Dimensional Laser, and T2.29 to T2.35).
+ * Crops, gases, piston behaviour, loot, the laser advancement, the laser's draw, and ore deposit
+ * shells (test plan T2.17 for the Dimensional Laser, T2.29 to T2.35, and spec worldgen/ore-deposits).
  */
 public class WorldTests {
 
@@ -71,6 +76,7 @@ public class WorldTests {
         tests.add(GameTestDefinition.of("world_loot_modifier_conditions", 20, WorldTests::lootModifierConditions));
         tests.add(GameTestDefinition.of("world_loot_animal_fat_rates", 20, WorldTests::lootAnimalFatRates));
         tests.add(GameTestDefinition.large("world_dimensional_laser", 2400, WorldTests::dimensionalLaser));
+        tests.add(GameTestDefinition.of("world_ore_deposit_shell_variants", 20, WorldTests::oreDepositShellVariants));
     }
 
     /**
@@ -271,5 +277,60 @@ public class WorldTests {
                 .thenWaitUntil(() -> helper.assertTrue(laser.getFluidStackFromTank(0).is(VEFluids.CRUDE_OIL_REG.get()), "the laser has not drawn crude oil"))
                 .thenExecute(() -> GameTestLog.note("world_dimensional_laser", laser.getFluidStackFromTank(0).getAmount() + " mB of crude oil"))
                 .thenSucceed();
+    }
+
+    private record OverworldDeposit(String name, Block stoneOre, Block deepslateOre) {
+    }
+
+    private static List<OverworldDeposit> overworldDeposits() {
+        return List.of(
+                new OverworldDeposit("bauxite_deposit", VEBlocks.BAUXITE_ORE.get(), VEBlocks.DEEPSLATE_BAUXITE_ORE.get()),
+                new OverworldDeposit("cinnabar_deposit", VEBlocks.CINNABAR_ORE.get(), VEBlocks.DEEPSLATE_CINNABAR_ORE.get()),
+                new OverworldDeposit("copper_deposit", Blocks.COPPER_ORE, Blocks.DEEPSLATE_COPPER_ORE),
+                new OverworldDeposit("galena_deposit", VEBlocks.GALENA_ORE.get(), VEBlocks.DEEPSLATE_GALENA_ORE.get()),
+                new OverworldDeposit("gold_deposit", Blocks.GOLD_ORE, Blocks.DEEPSLATE_GOLD_ORE),
+                new OverworldDeposit("iron_deposit", Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE),
+                new OverworldDeposit("rutile_deposit", VEBlocks.RUTILE_ORE.get(), VEBlocks.DEEPSLATE_RUTILE_ORE.get())
+        );
+    }
+
+    /**
+     * Each overworld deposit turns stone-type rock and tuff at y 0 or above into its stone ore,
+     * deepslate and tuff below y 0 into its deepslate ore, and leaves dirt alone; the Eighzo deposit
+     * turns end stone into Eighzo Ore.
+     */
+    private static void oreDepositShellVariants(GameTestHelper helper) {
+        RandomSource random = helper.getLevel().getRandom();
+        BlockPos below = new BlockPos(0, -30, 0);
+        BlockPos above = new BlockPos(0, 30, 0);
+        for (OverworldDeposit deposit : overworldDeposits()) {
+            List<BlockReplacement> targets = perimeterTargets(helper, deposit.name());
+            assertShell(helper, deposit.name(), targets, Blocks.STONE, below, deposit.stoneOre(), random);
+            assertShell(helper, deposit.name(), targets, Blocks.ANDESITE, above, deposit.stoneOre(), random);
+            assertShell(helper, deposit.name(), targets, Blocks.DEEPSLATE, above, deposit.deepslateOre(), random);
+            assertShell(helper, deposit.name(), targets, Blocks.TUFF, below, deposit.deepslateOre(), random);
+            assertShell(helper, deposit.name(), targets, Blocks.TUFF, above, deposit.stoneOre(), random);
+            assertShell(helper, deposit.name(), targets, Blocks.DIRT, below, null, random);
+        }
+
+        List<BlockReplacement> eighzoTargets = perimeterTargets(helper, "eighzo_deposit");
+        assertShell(helper, "eighzo_deposit", eighzoTargets, Blocks.END_STONE, above, VEBlocks.EIGHZO_ORE.get(), random);
+        assertShell(helper, "eighzo_deposit", eighzoTargets, Blocks.STONE, above, null, random);
+        GameTestLog.pass(helper, "world_ore_deposit_shell_variants", "deposits=" + (overworldDeposits().size() + 1));
+    }
+
+    private static List<BlockReplacement> perimeterTargets(GameTestHelper helper, String name) {
+        Identifier id = Identifier.fromNamespaceAndPath("voluminousenergy", name);
+        Object feature = helper.getLevel().registryAccess().lookupOrThrow(Registries.FEATURE)
+                .getOrThrow(ResourceKey.create(Registries.FEATURE, id)).value();
+        helper.assertTrue(feature instanceof VEOreDepositFeature, id + " is not an ore deposit");
+        return ((VEOreDepositFeature) feature).perimeterTargets();
+    }
+
+    private static void assertShell(GameTestHelper helper, String name, List<BlockReplacement> targets,
+                                    Block replaced, BlockPos pos, Block expected, RandomSource random) {
+        BlockState shell = LakeMask.perimeterState(targets, replaced.defaultBlockState(), pos, random);
+        Block actual = shell == null ? null : shell.getBlock();
+        helper.assertTrue(actual == expected, name + " turns " + replaced + " at y " + pos.getY() + " into " + actual + ", expected " + expected);
     }
 }
