@@ -1,0 +1,131 @@
+package com.veteam.voluminousenergy.gametest;
+
+import com.veteam.voluminousenergy.blocks.blocks.VEBlocks;
+import com.veteam.voluminousenergy.blocks.blocks.crops.VEWaterCrop;
+import com.veteam.voluminousenergy.items.VEItems;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BucketPickup;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.List;
+
+/**
+ * Crops and ores: rice and its water, ore experience, and block drops (spec blocks/crops-and-ores).
+ */
+public class BlockTests {
+    private static final BlockPos WATER = new BlockPos(2, 1, 2);
+    private static final BlockPos ORE = new BlockPos(2, 1, 2);
+    private static final int ROLLS = 50;
+
+    private BlockTests() {
+    }
+
+    static void register(List<GameTestDefinition> tests) {
+        tests.add(GameTestDefinition.of("block_rice_upper_half_holds_no_water", 20, BlockTests::riceUpperHalfHoldsNoWater));
+        tests.add(GameTestDefinition.of("block_rice_breaking_leaves_water", 20, BlockTests::riceBreakingLeavesWater));
+        tests.add(GameTestDefinition.of("block_ore_experience", 20, BlockTests::oreExperience));
+        tests.add(GameTestDefinition.of("block_loot_fortune_and_self_drops", 20, BlockTests::lootFortuneAndSelfDrops));
+    }
+
+    /**
+     * An empty bucket used on the upper half of a planted Rice Crop gets no water.
+     */
+    private static void riceUpperHalfHoldsNoWater(GameTestHelper helper) {
+        BlockPos upper = plantRice(helper);
+        BlockState upperState = helper.getBlockState(upper);
+
+        helper.assertTrue(upperState.getFluidState().isEmpty(), "the upper half holds " + upperState.getFluidState());
+        ItemStack scooped = ((BucketPickup) upperState.getBlock()).pickupBlock(helper.makeMockPlayer(GameType.SURVIVAL),
+                helper.getLevel(), helper.absolutePos(upper), upperState);
+        helper.assertTrue(scooped.isEmpty(), "the upper half gave " + scooped);
+        GameTestLog.pass(helper, "block_rice_upper_half_holds_no_water", "");
+    }
+
+    /**
+     * Breaking the upper half of a Rice Crop planted in water leaves the water source where the lower
+     * half stood.
+     */
+    private static void riceBreakingLeavesWater(GameTestHelper helper) {
+        BlockPos upper = plantRice(helper);
+
+        helper.getLevel().destroyBlock(helper.absolutePos(upper), true);
+        helper.assertTrue(helper.getBlockState(WATER).is(Blocks.WATER) && helper.getBlockState(WATER).getFluidState().isSource(),
+                "the lower half left " + helper.getBlockState(WATER));
+        GameTestLog.pass(helper, "block_rice_breaking_leaves_water", "");
+    }
+
+    /**
+     * Ores drop 1 to 5 experience times one more than the Fortune level, and none with Silk Touch.
+     */
+    private static void oreExperience(GameTestHelper helper) {
+        ItemStack silkTouchShovel = enchanted(helper, Items.DIAMOND_SHOVEL, Enchantments.SILK_TOUCH, 1);
+        ItemStack fortuneTwoPickaxe = enchanted(helper, Items.DIAMOND_PICKAXE, Enchantments.FORTUNE, 2);
+        ItemStack plainPickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+
+        for (int roll = 0; roll < ROLLS; roll++) {
+            helper.assertValueEqual(experience(helper, VEBlocks.SALTPETER_ORE.get(), silkTouchShovel), 0, "Saltpeter Ore experience with Silk Touch");
+            int plain = experience(helper, VEBlocks.GALENA_ORE.get(), plainPickaxe);
+            helper.assertTrue(plain >= 1 && plain <= 5, "Galena Ore dropped " + plain + " experience with a plain pickaxe");
+            int fortune = experience(helper, VEBlocks.GALENA_ORE.get(), fortuneTwoPickaxe);
+            helper.assertTrue(fortune >= 3 && fortune <= 15 && fortune % 3 == 0, "Galena Ore dropped " + fortune + " experience with Fortune II");
+        }
+        GameTestLog.pass(helper, "block_ore_experience", "");
+    }
+
+    /**
+     * A Fortune III pickaxe mines Bauxite Ore into Raw Bauxite rather than the ore block, and the Laser
+     * Pylon and Carbon Shielded Aluminum Machine Frame drop themselves.
+     */
+    private static void lootFortuneAndSelfDrops(GameTestHelper helper) {
+        ItemStack fortunePickaxe = enchanted(helper, Items.DIAMOND_PICKAXE, Enchantments.FORTUNE, 3);
+        List<ItemStack> bauxite = drops(helper, VEBlocks.BAUXITE_ORE.get(), fortunePickaxe);
+        helper.assertTrue(bauxite.stream().anyMatch(stack -> stack.is(VEItems.RAW_BAUXITE.get())), "Bauxite Ore with Fortune III dropped " + bauxite);
+        helper.assertFalse(bauxite.stream().anyMatch(stack -> stack.is(VEBlocks.BAUXITE_ORE.get().asItem())), "Bauxite Ore with Fortune III dropped itself");
+
+        ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
+        for (Block block : List.of(VEBlocks.DIMENSIONAL_LASER_PYLON.get(), VEBlocks.CARBON_SHIELDED_ALUMINUM_MACHINE_FRAME.get())) {
+            List<ItemStack> dropped = drops(helper, block, pickaxe);
+            helper.assertTrue(dropped.size() == 1 && dropped.getFirst().is(block.asItem()), block + " dropped " + dropped);
+        }
+        GameTestLog.pass(helper, "block_loot_fortune_and_self_drops", "");
+    }
+
+    private static List<ItemStack> drops(GameTestHelper helper, Block block, ItemStack tool) {
+        return Block.getDrops(block.defaultBlockState(), helper.getLevel(), helper.absolutePos(ORE), null, null, tool);
+    }
+
+    /**
+     * Plants a Rice Crop in a water source over a stone floor and returns its upper half.
+     */
+    private static BlockPos plantRice(GameTestHelper helper) {
+        helper.setBlock(WATER.below(), Blocks.STONE);
+        helper.setBlock(WATER, Blocks.WATER);
+        BlockPos upper = WATER.above();
+        ((VEWaterCrop) VEBlocks.RICE_CROP.get()).place(helper.getLevel(), helper.absolutePos(upper), Block.UPDATE_ALL);
+        helper.assertTrue(helper.getBlockState(upper).is(VEBlocks.RICE_CROP.get()), "the Rice Crop was not planted");
+        return upper;
+    }
+
+    private static int experience(GameTestHelper helper, Block ore, ItemStack tool) {
+        return ore.defaultBlockState().getExpDrop(helper.getLevel(), helper.absolutePos(ORE), null, null, tool);
+    }
+
+    private static ItemStack enchanted(GameTestHelper helper, Item item, ResourceKey<Enchantment> enchantment, int level) {
+        Holder<Enchantment> holder = helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(enchantment);
+        ItemStack tool = new ItemStack(item);
+        tool.enchant(holder, level);
+        return tool;
+    }
+}

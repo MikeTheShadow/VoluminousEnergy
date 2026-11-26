@@ -86,6 +86,6 @@ public class ImplosionCompressorRecipe extends VERecipe {
 
     @Override
     public @NotNull ItemStack getToastSymbol() {
-        return new ItemStack(VEBlocks.COMPRESSOR.block().get());
+        return new ItemStack(VEBlocks.IMPLOSION_COMPRESSOR.block().get());
     }
 }

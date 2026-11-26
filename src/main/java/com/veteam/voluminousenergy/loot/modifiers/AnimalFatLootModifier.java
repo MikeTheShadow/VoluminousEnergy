@@ -63,7 +63,7 @@ public class AnimalFatLootModifier extends LootModifier {
         float luck = context.getLuck() > 0 ? context.getLuck() : 1;
 
         float lootingModif = 1.0f; // Default modifier if no looting is present
-        Entity attacker = context.getParam(LootContextParams.ATTACKING_ENTITY);
+        Entity attacker = context.getParamOrNull(LootContextParams.ATTACKING_ENTITY);
 
         if (attacker instanceof LivingEntity livingAttacker) {
             RegistryAccess registries = context.getLevel().registryAccess();

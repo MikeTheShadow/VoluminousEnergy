@@ -29,24 +29,7 @@ public class VEPickaxeItem extends PickaxeItem {
 
     @Override
     public void setDamage(ItemStack stack, int damage) {
-        Integer solariumBonus = stack.get(VEDataComponents.SOLARIUM_DURABILITY_BONUS);
-
-        if (solariumBonus == null) {
-            stack.set(VEDataComponents.SOLARIUM_DURABILITY_BONUS, Config.SOLARIUM_PROTECTIVE_SHEATH_HITS.get());
-            return;
-        }
-
-        if (solariumBonus > 0) {
-            if (solariumBonus >= damage) {
-                stack.set(VEDataComponents.SOLARIUM_DURABILITY_BONUS, (solariumBonus - damage));
-            } else {
-                int difference = damage - solariumBonus;
-                stack.set(VEDataComponents.SOLARIUM_DURABILITY_BONUS, difference);
-                super.setDamage(stack, difference);
-            }
-        } else {
-            super.setDamage(stack, damage);
-        }
+        super.setDamage(stack, ToolUtil.absorbSolariumDamage(stack, getDamage(stack), damage));
     }
 
     @Override

@@ -89,9 +89,9 @@ public class AqueoulizingCategory implements IRecipeCategory<AqueoulizerRecipe> 
                                   IIngredientAcceptor fluidOutputAcceptor) {
 
         // INPUT
-        itemInputAcceptor.addIngredient(VanillaTypes.ITEM_STACK, List.of(recipe.getIngredient(0).getItems()).get(0));
+        itemInputAcceptor.addIngredients(VanillaTypes.ITEM_STACK, List.of(recipe.getIngredient(0).getItems()));
 
-        fluidInputAcceptor.addIngredient(NeoForgeTypes.FLUID_STACK, List.of(recipe.getFluidIngredient(0).getFluids()).get(0));
+        fluidInputAcceptor.addIngredients(NeoForgeTypes.FLUID_STACK, List.of(recipe.getFluidIngredient(0).getFluids()));
 
         // OUTPUT
         fluidOutputAcceptor.addIngredient(NeoForgeTypes.FLUID_STACK, Collections.singletonList(recipe.getOutputFluid(0)).get(0));

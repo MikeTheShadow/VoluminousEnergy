@@ -134,7 +134,7 @@ public class VETileEntities {
 
     public static final VETileEntityFactory ELECTRIC_FURNACE_FACTORY = new VETileEntityFactory(
             VEBlocks.ELECTRIC_FURNACE.tile(), VEContainers.ELECTRIC_FURNACE_FACTORY)
-            .addEnergyStorageWithConsumption(Config.ELECTROLYZER_MAX_POWER.get(),
+            .addEnergyStorageWithConsumption(Config.ELECTRIC_FURNACE_MAX_POWER.get(),
                     Config.ELECTRIC_FURNACE_TRANSFER.get(),
                     Config.ELECTRIC_FURNACE_POWER_USAGE.get())
             .withCustomInventoryValidator(new FurnaceInventoryValidator())

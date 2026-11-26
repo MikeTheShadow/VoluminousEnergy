@@ -5,23 +5,18 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.veteam.voluminousenergy.VoluminousEnergy;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
-import com.veteam.voluminousenergy.sounds.VESounds;
 import com.veteam.voluminousenergy.util.VEAttachments;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.NotNull;
@@ -63,10 +58,6 @@ public class LaserBlockEntityRenderer implements BlockEntityRenderer<VETileEntit
 
         if (!firstStageBuilt) {
             height = 1;
-        }
-        SoundManager manager = Minecraft.getInstance().getSoundManager();
-        if (buildTick == 0) {
-            manager.stop(VESounds.ENERGY_BEAM_ACTIVATE.getLocation(), SoundSource.BLOCKS);
         }
 
         float static02F = 0.2F;
@@ -166,11 +157,6 @@ public class LaserBlockEntityRenderer implements BlockEntityRenderer<VETileEntit
 
     @Override
     public boolean shouldRenderOffScreen(@NotNull VETileEntity veTileEntity) {
-        return true;
-    }
-
-    @Override
-    public boolean shouldRender(@NotNull VETileEntity veTileEntity, @NotNull Vec3 vec3) {
         return true;
     }
 

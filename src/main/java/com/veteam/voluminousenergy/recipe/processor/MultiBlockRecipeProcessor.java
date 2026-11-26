@@ -18,15 +18,24 @@ public class MultiBlockRecipeProcessor extends BasicProcessor {
         this.blockRegistry = block;
     }
 
+    /**
+     * Validates as usual, so the recipe stays ready for when the structure is finished, but keeps the
+     * machine unlit while the structure is incomplete.
+     */
     @Override
     public boolean validateRecipe(VETileEntity tile) {
-        return super.validateRecipe(tile);
+        boolean valid = super.validateRecipe(tile);
+        if (!isMultiBlockValid(tile))
+            tile.setLit(false);
+        return valid;
     }
 
     @Override
     public boolean processRecipe(VETileEntity tile) {
-        if (!isMultiBlockValid(tile))
+        if (!isMultiBlockValid(tile)) {
+            tile.setLit(false);
             return false;
+        }
         return super.processRecipe(tile);
     }
 

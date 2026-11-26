@@ -109,7 +109,8 @@ public class DimensionalLaserRecipeProcessor implements AbstractRecipeProcessor 
         DimensionalLaserRecipeProcessor processor = (DimensionalLaserRecipeProcessor) tile.getRecipeProcessor();
 
         if (data == null) {
-            BasicProcessor.updateCounter(Config.DIMENSIONAL_LASER_PROCESS_TIME.get(), tile);
+            // Without a chip there is no cycle; a chip put back in starts a fresh one.
+            tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(0, 0));
             return;
         }
 
@@ -145,7 +146,8 @@ public class DimensionalLaserRecipeProcessor implements AbstractRecipeProcessor 
             counter--;
             tile.consumeEnergy();
         } else {
-            counter = BasicProcessor.updateCounter(Config.DIMENSIONAL_LASER_PROCESS_TIME.get(), tile);
+            BasicProcessor.updateCounter(Config.DIMENSIONAL_LASER_PROCESS_TIME.get(), tile);
+            return;
         }
         tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(counter, counterLength.length()));
     }

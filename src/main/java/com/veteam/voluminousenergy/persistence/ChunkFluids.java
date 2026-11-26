@@ -5,7 +5,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -110,7 +109,7 @@ public class ChunkFluids extends SavedData {
             return new ChunkFluids(serverLevel);
         }, (tag,registry) -> {
             return load(serverLevel, tag);
-        }, DataFixTypes.SAVED_DATA_RAIDS);
+        }, null);
     }
 
     public static ChunkFluids getInstance() {

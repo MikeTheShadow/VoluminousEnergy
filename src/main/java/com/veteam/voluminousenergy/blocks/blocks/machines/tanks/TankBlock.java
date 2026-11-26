@@ -10,6 +10,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import org.jetbrains.annotations.NotNull;
 
 import java.text.DecimalFormat;
@@ -27,11 +28,12 @@ public abstract class TankBlock extends VEFaceableMachineBlock {
     public void appendHoverText(@NotNull ItemStack stack, Item.@NotNull TooltipContext tooltipContext, @NotNull List<Component> tooltip, @NotNull TooltipFlag flag) {
         super.appendHoverText(stack, tooltipContext, tooltip, flag);
 
-        FluidStack fluid = stack.get(VEDataComponents.FLUID_STACK_DATA);
+        SimpleFluidContent content = stack.get(VEDataComponents.FLUID_STACK_DATA);
 
-        if(fluid == null) {
+        if(content == null) {
             return;
         }
+        FluidStack fluid = content.copy();
 
         int tankCapacity = this.getTankCapacity() * 1000;
 

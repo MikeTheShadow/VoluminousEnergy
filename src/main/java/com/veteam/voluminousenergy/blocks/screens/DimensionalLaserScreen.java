@@ -41,7 +41,7 @@ public class DimensionalLaserScreen extends VEContainerScreen<VEContainer> {
 
     @Override
     public void render(GuiGraphics matrixStack, int mouseX, int mouseY, float partialTicks) {
-        this.renderBackground(matrixStack, mouseX, mouseY, partialTicks);
+        setIOMenuAvailable(isStructureValid());
         super.render(matrixStack, mouseX, mouseY, partialTicks);
         this.renderTooltip(matrixStack, mouseX, mouseY);
     }
@@ -116,8 +116,19 @@ public class DimensionalLaserScreen extends VEContainerScreen<VEContainer> {
         TextUtil.renderShadowedText(matrixStack, this.font, (TextUtil.translateString("gui.voluminousenergy.tank_short").copy().append("0")), 119, 18, WHITE_TEXT_STYLE);
     }
 
+    /**
+     * Whether the multiblock is complete. While it is not, the screen shows only its warning banner.
+     */
+    private boolean isStructureValid() {
+        return tileEntity.getRecipeProcessor() instanceof DimensionalLaserRecipeProcessor processor && processor.isMultiBlockValid(tileEntity);
+    }
+
     @Override
     protected void renderTooltip(GuiGraphics matrixStack, int mouseX, int mouseY) {
+        if (!isStructureValid()) {
+            super.renderTooltip(matrixStack, mouseX, mouseY);
+            return;
+        }
         if (isHovering(11, 16, 12, 49, mouseX, mouseY)) {
             matrixStack.renderTooltip(this.font, TextUtil.powerBarTooltip(tileEntity.getEnergy(), tileEntity.getEnergy().getMaxEnergyStored()), mouseX, mouseY);
         } else if (!VoluminousEnergy.JEI_LOADED && isHovering(getTooltipArea(), mouseX, mouseY)) {

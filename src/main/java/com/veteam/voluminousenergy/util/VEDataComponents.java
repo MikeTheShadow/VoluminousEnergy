@@ -25,12 +25,12 @@ public class VEDataComponents {
 
     // DATA COMPONENTS
 
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<FluidStack>> FLUID_STACK_DATA =
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<SimpleFluidContent>> FLUID_STACK_DATA =
             DATA_COMPONENT_TYPE_DEFERRED_REGISTER.register("fluid_stack_data",
                     () -> {
-                        DataComponentType.Builder<FluidStack> stackBuilder = DataComponentType.builder();
-                        return stackBuilder.persistent(FluidStack.CODEC)
-                                .networkSynchronized(FluidStack.STREAM_CODEC)
+                        DataComponentType.Builder<SimpleFluidContent> stackBuilder = DataComponentType.builder();
+                        return stackBuilder.persistent(SimpleFluidContent.CODEC)
+                                .networkSynchronized(SimpleFluidContent.STREAM_CODEC)
                                 .build();
                     }
             );

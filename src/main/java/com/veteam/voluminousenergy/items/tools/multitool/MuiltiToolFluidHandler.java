@@ -1,6 +1,7 @@
 package com.veteam.voluminousenergy.items.tools.multitool;
 
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
+import com.veteam.voluminousenergy.items.data.CombustibleFluidsData;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -21,6 +22,11 @@ public class MuiltiToolFluidHandler extends FluidHandlerItemStack {
 
     @Override
     public boolean isFluidValid(int tank, FluidStack stack) {
-        return true;
+        return CombustibleFluidsData.isCombustible(stack);
+    }
+
+    @Override
+    public boolean canFillFluidType(FluidStack fluid) {
+        return CombustibleFluidsData.isCombustible(fluid);
     }
 }

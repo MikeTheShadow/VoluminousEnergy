@@ -52,9 +52,9 @@ public class BasicProcessor implements AbstractRecipeProcessor {
 
         CounterLength currentTick = tile.getData(VEAttachments.COUNTER_LENGTH);
 
-        if (currentTick.counter() != 1 && processRecipe(tile)) {
+        if (currentTick.counter() > 1 && processRecipe(tile)) {
             tickCounter(tile,currentTick);
-        } else if (currentTick.counter() == 1 && completeRecipe(tile)) {
+        } else if (currentTick.counter() <= 1 && completeRecipe(tile)) {
             tile.consumeEnergy();
             this.markRecipeDirty();
             this.setRecipeReady(false);
@@ -83,6 +83,7 @@ public class BasicProcessor implements AbstractRecipeProcessor {
 
         VERecipe newRecipe = VERecipe.getCompleteRecipe(tile);
         if (newRecipe == null) {
+            tile.setLit(false);
             CounterLength counterLength = new CounterLength(0, 0);
             tile.setData(VEAttachments.COUNTER_LENGTH, counterLength);
             this.selectedRecipe = null;
@@ -95,7 +96,9 @@ public class BasicProcessor implements AbstractRecipeProcessor {
     }
 
     public boolean processRecipe(VETileEntity tile) {
-        if (!tile.consumeEnergy())
+        boolean powered = tile.consumeEnergy();
+        tile.setLit(powered);
+        if (!powered)
             return false;
         int soundTick = tile.getData(VEAttachments.SOUND_TICK);
         if (++soundTick == 19) {
@@ -134,11 +137,11 @@ public class BasicProcessor implements AbstractRecipeProcessor {
         CounterLength oldLength = tile.getData(VEAttachments.COUNTER_LENGTH);
         if (selectedRecipe != recipe || oldLength.counter() == 0) {
             selectedRecipe = recipe;
-        } else if (oldLength.length() == length) {
+        } else if (oldLength.length() == newLength.length()) {
             newLength = oldLength;
         } else {
             float difference = (float) oldLength.length() / (float) newLength.length();
-            int newCurrentCount = Math.round(oldLength.counter() / difference);
+            int newCurrentCount = Math.max(1, Math.round(oldLength.counter() / difference));
             newLength = new CounterLength(newCurrentCount, newLength.length());
         }
         tile.setData(VEAttachments.COUNTER_LENGTH, newLength);

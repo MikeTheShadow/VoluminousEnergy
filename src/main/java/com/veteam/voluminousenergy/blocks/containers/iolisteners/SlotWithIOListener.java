@@ -21,4 +21,11 @@ public interface SlotWithIOListener {
     void onSet(ItemStack stack, int slot, IItemHandler handler, boolean isClientSide);
 
     void preQuickMoveStack(IItemHandler h, ItemStack multitool, boolean isClientSide);
+
+    /**
+     * Called when a shift-click out of the slot moved nothing, after {@link #preQuickMoveStack} ran, so
+     * the listener can undo what it did there.
+     */
+    default void quickMoveStackFailed(IItemHandler h, ItemStack stack, boolean isClientSide) {
+    }
 }
