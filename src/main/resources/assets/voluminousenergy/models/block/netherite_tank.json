@@ -1,7 +1,7 @@
 {
   "parent": "block/cube",
   "textures": {
-    "particle": "voluminousenergy:block/netherite_tank",
+    "particle": "voluminousenergy:block/netherite_tank_side",
     "down": "voluminousenergy:block/netherite_tank_top",
     "up": "voluminousenergy:block/netherite_tank_top",
     "east": "voluminousenergy:block/netherite_tank_side",

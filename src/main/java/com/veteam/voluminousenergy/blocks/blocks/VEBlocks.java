@@ -19,6 +19,7 @@ import com.veteam.voluminousenergy.blocks.containers.VEContainers;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntities;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntityFactory;
+import com.veteam.voluminousenergy.datagen.VETagDataGenerator;
 import com.veteam.voluminousenergy.util.VEClientSide;
 import com.veteam.voluminousenergy.util.VERegistryHelper;
 import net.minecraft.core.BlockPos;
@@ -327,6 +328,9 @@ public class VEBlocks {
                             .requiresCorrectToolForDrops()
                             .noOcclusion()
                     , "laser_pylon") {
+                {
+                    VETagDataGenerator.setRequiresPickaxe(this);
+                }
             }
     );
 

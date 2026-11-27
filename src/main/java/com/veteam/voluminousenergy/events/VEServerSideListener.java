@@ -11,7 +11,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.level.Level;
-import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -19,7 +18,11 @@ import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-@EventBusSubscriber(modid = VoluminousEnergy.MODID, value = Dist.DEDICATED_SERVER)
+/**
+ * Loads recipe and fluid data on every server, integrated ones included, and sends the fluid data to
+ * the players on it.
+ */
+@EventBusSubscriber(modid = VoluminousEnergy.MODID)
 public class VEServerSideListener {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

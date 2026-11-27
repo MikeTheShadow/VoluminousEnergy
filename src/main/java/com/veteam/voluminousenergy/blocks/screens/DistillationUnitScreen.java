@@ -32,6 +32,12 @@ public class DistillationUnitScreen extends VEContainerScreen<VEContainer> {
     }
 
     @Override
+    public void extractRenderState(@NotNull GuiGraphicsExtractor matrixStack, int mouseX, int mouseY, float partialTicks) {
+        setIOMenuAvailable(isStructureValid());
+        super.extractRenderState(matrixStack, mouseX, mouseY, partialTicks);
+    }
+
+    @Override
     protected void init() {
         super.init();
         // Buttons
@@ -48,8 +54,19 @@ public class DistillationUnitScreen extends VEContainerScreen<VEContainer> {
         super.extractLabels(matrixStack, mouseX, mouseY);
     }
 
+    /**
+     * Whether the multiblock is complete. While it is not, the screen shows only its warning banner.
+     */
+    private boolean isStructureValid() {
+        return tileEntity.getRecipeProcessor() instanceof MultiBlockRecipeProcessor processor && processor.isMultiBlockValid(tileEntity);
+    }
+
     @Override
     protected void extractTooltip(GuiGraphicsExtractor matrixStack, int mouseX, int mouseY) {
+        if (!isStructureValid()) {
+            super.extractTooltip(matrixStack, mouseX, mouseY);
+            return;
+        }
         if (isHovering(11, 16, 12, 49, mouseX, mouseY)) {
             matrixStack.setTooltipForNextFrame(this.font, TextUtil.powerBarTooltip(tileEntity.getEnergy(), Config.DISTILLATION_UNIT_MAX_POWER.get()), mouseX, mouseY);
         } else if (!VoluminousEnergy.JEI_LOADED && isHovering(getTooltipArea(), mouseX, mouseY)) {
@@ -75,6 +92,14 @@ public class DistillationUnitScreen extends VEContainerScreen<VEContainer> {
         }
 
         super.extractTooltip(matrixStack, mouseX, mouseY);
+    }
+
+    @Override
+    protected void renderSlotAndTankLabels(GuiGraphicsExtractor matrixStack, int mouseX, int mouseY) {
+        super.renderSlotAndTankLabels(matrixStack, mouseX, mouseY);
+        TextUtil.renderShadowedText(matrixStack, this.font, (TextUtil.translateString("gui.voluminousenergy.tank_short").copy().append("0")), 61, 18, WHITE_TEXT_STYLE);
+        TextUtil.renderShadowedText(matrixStack, this.font, (TextUtil.translateString("gui.voluminousenergy.tank_short").copy().append("1")), 119, 11, WHITE_TEXT_STYLE);
+        TextUtil.renderShadowedText(matrixStack, this.font, (TextUtil.translateString("gui.voluminousenergy.tank_short").copy().append("2")), 157, 11, WHITE_TEXT_STYLE);
     }
 
     public Rect2i getTooltipArea() {

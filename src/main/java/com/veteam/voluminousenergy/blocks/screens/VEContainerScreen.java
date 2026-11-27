@@ -89,6 +89,21 @@ public abstract class VEContainerScreen<T extends AbstractContainerMenu> extends
         renderIOMenu(tileEntity, 64 + (this.width / 2), this.topPos - 18);
     }
 
+    /**
+     * Shows the IO menu button only while the machine can be configured, and closes the IO menu when it
+     * cannot, as while a multiblock's structure is incomplete.
+     */
+    protected void setIOMenuAvailable(boolean available) {
+        for (Renderable renderable : this.renderables) {
+            if (renderable instanceof ioMenuButton menuButton) {
+                menuButton.visible = available;
+                menuButton.active = available;
+            } else if (!available && renderable instanceof VEIOButton ioButton) {
+                ioButton.toggleRender(false);
+            }
+        }
+    }
+
     protected void renderSlotAndTankLabels(GuiGraphicsExtractor matrixStack, int mouseX, int mouseY) {
         for (int i = 0; i < this.tileEntity.getSlotManagers().size(); i++) {
             Slot slot = this.menu.getSlot(i);

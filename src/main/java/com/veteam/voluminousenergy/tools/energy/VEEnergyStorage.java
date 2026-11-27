@@ -1,5 +1,6 @@
 package com.veteam.voluminousenergy.tools.energy;
 
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.energy.EnergyStorage;
@@ -27,10 +28,7 @@ public class VEEnergyStorage extends EnergyStorage {
     }
 
     public void addEnergy(int energy) {
-        this.energy += energy;
-        if (this.energy > capacity) {
-            this.energy = capacity;
-        }
+        this.energy = (int) Mth.clamp((long) this.energy + energy, 0, capacity);
     }
 
     public void consumeEnergy(int energy) {
@@ -44,16 +42,17 @@ public class VEEnergyStorage extends EnergyStorage {
     public void serialize(ValueOutput out) {
         super.serialize(out);
         out.putInt("energy_production", production);
-        out.putInt("energy_consumption", consumption);
-        out.putInt("upgrade_slot", upgradeSlotId);
     }
 
+    /**
+     * Loads the stored energy and the production of a burn in progress. Consumption and the upgrade
+     * slot always come from the machine's factory and config, so they are not loaded.
+     */
     @Override
     public void deserialize(ValueInput in) {
         super.deserialize(in);
+        setEnergy(Mth.clamp(getEnergyStored(), 0, capacity));
         this.production = in.getIntOr("energy_production", 0);
-        this.consumption = in.getIntOr("energy_consumption", 0);
-        this.upgradeSlotId = in.getIntOr("upgrade_slot", -1);
     }
 
     public VEEnergyStorage copy() {
@@ -82,6 +81,10 @@ public class VEEnergyStorage extends EnergyStorage {
 
     public int getUpgradeSlotId() {
         return this.upgradeSlotId;
+    }
+
+    public int getMaxExtract() {
+        return maxExtract;
     }
 
     /**

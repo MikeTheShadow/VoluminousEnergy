@@ -30,12 +30,13 @@ public class HydroponicParser extends RNGBasicParser {
             VERNGRecipe rngRecipe = (VERNGRecipe) recipe;
 
             float randomness = rngRecipe.getOutputChance(pos.recipePos());
+            ItemStack result = rngRecipe.getResult(pos.recipePos());
+            if (result.isEmpty()) continue;
             if (randomness != 1) {
                 float random = abs(0 + randomInstance.nextFloat() * (-1));
                 if (random > randomness) continue;
-                ItemStack result = rngRecipe.getResult(pos.recipePos());
-                handler.insertItem(pos.tilePos(), result.copy(), false);
             }
+            handler.insertItem(pos.tilePos(), result.copy(), false);
         }
 
         for (SlotAndRecipePos pos : fluidIngredientPositions) {

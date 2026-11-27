@@ -21,8 +21,7 @@ import java.util.List;
 
 /**
  * Machine storage and transfer through a machine's bottom-face fluid capability (spec
- * machines/storage-and-transfer). Optional tests assert intended behaviour that 1.21.1 does not have
- * yet and log what happens instead.
+ * machines/storage-and-transfer).
  */
 public class StorageTests {
     private static final BlockPos MACHINE = new BlockPos(2, 1, 2);
@@ -49,12 +48,11 @@ public class StorageTests {
         tests.add(GameTestDefinition.of("storage_fluid_cancelled_fill", 20, StorageTests::fluidCancelledFill));
         tests.add(GameTestDefinition.of("storage_fluid_confirmed_step_in_cancelled_fill", 20, StorageTests::fluidConfirmedStepInCancelledFill));
         tests.add(GameTestDefinition.of("storage_fluid_drain_amount_refuses_disabled_side", 20, StorageTests::fluidDrainAmountRefusesDisabledSide));
-
-        tests.add(GameTestDefinition.optional("storage_fluid_fill_refuses_disabled_side", 20, StorageTests::fluidFillRefusesDisabledSide));
-        tests.add(GameTestDefinition.optional("storage_fluid_empty_machine_refuses_wrong_fluid", 20, StorageTests::fluidEmptyMachineRefusesWrongFluid));
-        tests.add(GameTestDefinition.optional("storage_fluid_mixer_second_ingredient_first", 20, StorageTests::fluidMixerSecondIngredientFirst));
-        tests.add(GameTestDefinition.optional("storage_fluid_combustion_oxidizer_routing", 20, StorageTests::fluidCombustionOxidizerRouting));
-        tests.add(GameTestDefinition.optional("storage_fluid_out_of_range_tank_index", 20, StorageTests::fluidOutOfRangeTankIndex));
+        tests.add(GameTestDefinition.of("storage_fluid_fill_refuses_disabled_side", 20, StorageTests::fluidFillRefusesDisabledSide));
+        tests.add(GameTestDefinition.of("storage_fluid_empty_machine_refuses_wrong_fluid", 20, StorageTests::fluidEmptyMachineRefusesWrongFluid));
+        tests.add(GameTestDefinition.of("storage_fluid_mixer_second_ingredient_first", 20, StorageTests::fluidMixerSecondIngredientFirst));
+        tests.add(GameTestDefinition.of("storage_fluid_combustion_oxidizer_routing", 20, StorageTests::fluidCombustionOxidizerRouting));
+        tests.add(GameTestDefinition.of("storage_fluid_out_of_range_tank_index", 20, StorageTests::fluidOutOfRangeTankIndex));
     }
 
     /**
@@ -364,7 +362,7 @@ public class StorageTests {
     }
 
     /**
-     * Optional: a disabled input side refuses fills, as a disabled item slot refuses hoppers.
+     * A disabled input side refuses fills, as a disabled item slot refuses hoppers.
      */
     private static void fluidFillRefusesDisabledSide(GameTestHelper helper) {
         String name = "storage_fluid_fill_refuses_disabled_side";
@@ -396,7 +394,7 @@ public class StorageTests {
     }
 
     /**
-     * Optional: an empty Distillation Unit refuses Lava, which no Distillation Unit recipe takes.
+     * An empty Distillation Unit refuses Lava, which no Distillation Unit recipe takes.
      */
     private static void fluidEmptyMachineRefusesWrongFluid(GameTestHelper helper) {
         String name = "storage_fluid_empty_machine_refuses_wrong_fluid";
@@ -411,7 +409,7 @@ public class StorageTests {
     }
 
     /**
-     * Optional: Nitrogen piped into an empty Fluid Mixer goes to the second input tank, where the
+     * Nitrogen piped into an empty Fluid Mixer goes to the second input tank, where the
      * recipe expects it, leaving the first free for Hydrogen.
      */
     private static void fluidMixerSecondIngredientFirst(GameTestHelper helper) {
@@ -430,7 +428,7 @@ public class StorageTests {
     }
 
     /**
-     * Optional: Oxygen piped into an empty Combustion Generator goes to the oxidizer tank, not the fuel
+     * Oxygen piped into an empty Combustion Generator goes to the oxidizer tank, not the fuel
      * tank.
      */
     private static void fluidCombustionOxidizerRouting(GameTestHelper helper) {
@@ -449,7 +447,7 @@ public class StorageTests {
     }
 
     /**
-     * Optional: asking whether a fluid is valid for a tank index the face does not have answers false.
+     * Asking whether a fluid is valid for a tank index the face does not have answers false.
      */
     private static void fluidOutOfRangeTankIndex(GameTestHelper helper) {
         String name = "storage_fluid_out_of_range_tank_index";
