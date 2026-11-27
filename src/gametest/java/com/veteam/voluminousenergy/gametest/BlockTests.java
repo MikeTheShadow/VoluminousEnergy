@@ -37,6 +37,7 @@ public class BlockTests {
         tests.add(GameTestDefinition.of("block_rice_breaking_leaves_water", 20, BlockTests::riceBreakingLeavesWater));
         tests.add(GameTestDefinition.of("block_ore_experience", 20, BlockTests::oreExperience));
         tests.add(GameTestDefinition.of("block_loot_fortune_and_self_drops", 20, BlockTests::lootFortuneAndSelfDrops));
+        tests.add(GameTestDefinition.of("block_loot_enchantment_predicates", 20, BlockTests::lootEnchantmentPredicates));
     }
 
     /**
@@ -85,9 +86,8 @@ public class BlockTests {
     }
 
     /**
-     * A Fortune III pickaxe mines Bauxite Ore into Raw Bauxite rather than the ore block, only Fortune
-     * earns the Raw Sulfur bonus from Galena and Cinnabar Ores, and the Laser Pylon and Carbon Shielded
-     * Aluminum Machine Frame drop themselves.
+     * A Fortune III pickaxe mines Bauxite Ore into Raw Bauxite rather than the ore block, and the Laser
+     * Pylon and Carbon Shielded Aluminum Machine Frame drop themselves.
      */
     private static void lootFortuneAndSelfDrops(GameTestHelper helper) {
         ItemStack fortunePickaxe = enchanted(helper, Items.DIAMOND_PICKAXE, Enchantments.FORTUNE, 3);
@@ -95,8 +95,34 @@ public class BlockTests {
         helper.assertTrue(bauxite.stream().anyMatch(stack -> stack.is(VEItems.RAW_BAUXITE.get())), "Bauxite Ore with Fortune III dropped " + bauxite);
         helper.assertFalse(bauxite.stream().anyMatch(stack -> stack.is(VEBlocks.BAUXITE_ORE.get().asItem())), "Bauxite Ore with Fortune III dropped itself");
 
-        // Each break rolls 0 to 2 Raw Sulfur when the bonus applies, so 50 breaks settle both checks.
+        ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
+        for (Block block : List.of(VEBlocks.DIMENSIONAL_LASER_PYLON.get(), VEBlocks.CARBON_SHIELDED_ALUMINUM_MACHINE_FRAME.get())) {
+            List<ItemStack> dropped = drops(helper, block, pickaxe);
+            helper.assertTrue(dropped.size() == 1 && dropped.getFirst().is(block.asItem()), block + " dropped " + dropped);
+        }
+        GameTestLog.pass(helper, "block_loot_fortune_and_self_drops", "");
+    }
+
+    /**
+     * Every block whose loot table checks for Silk Touch drops itself only to Silk Touch, not to a
+     * pickaxe with another enchantment, and the Galena and Cinnabar Ores give their Raw Sulfur bonus
+     * only to Fortune.
+     */
+    private static void lootEnchantmentPredicates(GameTestHelper helper) {
+        ItemStack silkTouchPickaxe = enchanted(helper, Items.DIAMOND_PICKAXE, Enchantments.SILK_TOUCH, 1);
         ItemStack efficiencyPickaxe = enchanted(helper, Items.DIAMOND_PICKAXE, Enchantments.EFFICIENCY, 5);
+        ItemStack fortunePickaxe = enchanted(helper, Items.DIAMOND_PICKAXE, Enchantments.FORTUNE, 3);
+        List<Block> silkTouchBlocks = List.of(
+                VEBlocks.SALTPETER_ORE.get(), VEBlocks.BAUXITE_ORE.get(), VEBlocks.CINNABAR_ORE.get(), VEBlocks.RUTILE_ORE.get(),
+                VEBlocks.GALENA_ORE.get(), VEBlocks.EIGHZO_ORE.get(), VEBlocks.DEEPSLATE_BAUXITE_ORE.get(), VEBlocks.DEEPSLATE_CINNABAR_ORE.get(),
+                VEBlocks.DEEPSLATE_RUTILE_ORE.get(), VEBlocks.DEEPSLATE_GALENA_ORE.get(), VEBlocks.RED_SALTPETER_ORE.get(),
+                VEBlocks.BITUMINOUS_GRAVEL.get(), VEBlocks.BITUMINOUS_SAND.get(), VEBlocks.BITUMINOUS_RED_SAND.get());
+        for (Block block : silkTouchBlocks) {
+            helper.assertTrue(drops(helper, block, silkTouchPickaxe).stream().anyMatch(stack -> stack.is(block.asItem())), block + " did not drop itself to Silk Touch");
+            helper.assertFalse(drops(helper, block, efficiencyPickaxe).stream().anyMatch(stack -> stack.is(block.asItem())), block + " dropped itself to an Efficiency pickaxe");
+        }
+
+        // Each break rolls 0 to 2 Raw Sulfur when the bonus applies, so 50 breaks settle both checks.
         for (Block ore : List.of(VEBlocks.GALENA_ORE.get(), VEBlocks.DEEPSLATE_GALENA_ORE.get(), VEBlocks.CINNABAR_ORE.get(), VEBlocks.DEEPSLATE_CINNABAR_ORE.get())) {
             boolean sulfurWithFortune = false;
             for (int roll = 0; roll < ROLLS; roll++) {
@@ -105,13 +131,7 @@ public class BlockTests {
             }
             helper.assertTrue(sulfurWithFortune, ore + " never dropped Raw Sulfur with Fortune III");
         }
-
-        ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
-        for (Block block : List.of(VEBlocks.DIMENSIONAL_LASER_PYLON.get(), VEBlocks.CARBON_SHIELDED_ALUMINUM_MACHINE_FRAME.get())) {
-            List<ItemStack> dropped = drops(helper, block, pickaxe);
-            helper.assertTrue(dropped.size() == 1 && dropped.getFirst().is(block.asItem()), block + " dropped " + dropped);
-        }
-        GameTestLog.pass(helper, "block_loot_fortune_and_self_drops", "");
+        GameTestLog.pass(helper, "block_loot_enchantment_predicates", "");
     }
 
     private static List<ItemStack> drops(GameTestHelper helper, Block block, ItemStack tool) {
