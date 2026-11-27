@@ -29,6 +29,11 @@ public class VEGameTests {
         FluidTests.register(tests);
         ItemTests.register(tests);
         WorldgenTests.register(tests);
+        MenuTests.register(tests);
+        MachineDataTests.register(tests);
+        CoreTests.register(tests);
+        ProcessorTests.register(tests);
+        BlockTests.register(tests);
         return tests;
     }
 

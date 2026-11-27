@@ -26,6 +26,7 @@ public class SolarPanelProcessor implements AbstractRecipeProcessor {
 
         if (generation > 0) {
             tile.getEnergy().addEnergy(generation);
+            tile.setChanged();
         }
     }
 
@@ -38,7 +39,7 @@ public class SolarPanelProcessor implements AbstractRecipeProcessor {
      * to make it more "reasonable"
      */
     protected float solarIntensity(Level level, BlockPos pos) {
-        if (!level.canSeeSky(pos.above()))
+        if (!level.dimensionType().hasSkyLight() || !level.canSeeSky(pos.above()))
             return 0.0f;
 
         float celestialAngle = level.getSunAngle(1.0f); // Zenith = 0rad
@@ -56,10 +57,10 @@ public class SolarPanelProcessor implements AbstractRecipeProcessor {
         }
 
         if (intensity > 0) {
-            if (level.isRaining())
-                return intensity * 0.6f;
             if (level.isThundering())
                 return intensity * 0.2f;
+            if (level.isRaining())
+                return intensity * 0.6f;
         }
 
         return intensity;

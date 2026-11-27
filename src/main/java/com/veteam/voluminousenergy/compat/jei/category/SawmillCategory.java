@@ -5,8 +5,8 @@ import com.veteam.voluminousenergy.blocks.blocks.VEBlocks;
 import com.veteam.voluminousenergy.blocks.screens.VEContainerScreen;
 import com.veteam.voluminousenergy.compat.jei.VoluminousEnergyPlugin;
 import com.veteam.voluminousenergy.recipe.SawmillRecipe;
+import com.veteam.voluminousenergy.recipe.parser.SawmillParser;
 import com.veteam.voluminousenergy.tools.Config;
-import com.veteam.voluminousenergy.util.RegistryLookups;
 import com.veteam.voluminousenergy.util.TextUtil;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.builder.IIngredientAcceptor;
@@ -34,7 +34,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.List;
 
 public class SawmillCategory implements IRecipeCategory<SawmillRecipe> {
 
@@ -98,19 +98,15 @@ public class SawmillCategory implements IRecipeCategory<SawmillRecipe> {
                                   IIngredientAcceptor fluidOutputAcceptor) {
         if (recipe.isLogRecipe() && Config.SAWMILL_ALLOW_NON_SAWMILL_RECIPE_LOGS_TO_BE_SAWED.get()) {
 
-            AtomicReference<ArrayList<ItemStack>> atomicLogStacks = new AtomicReference<>(new ArrayList<>());
-            AtomicReference<ArrayList<ItemStack>> atomicPlankStacks = new AtomicReference<>(new ArrayList<>());
-
-            // Calculate Logs and Planks based on registry
-            BuiltInRegistries.ITEM.stream().forEach(registeredItem -> {
-                if (RegistryLookups.lookupItem(registeredItem).getPath().contains("log")) {
-                    atomicLogStacks.get().add(new ItemStack(registeredItem, Config.SAWMILL_LOG_CONSUMPTION_RATE.get()));
-                } else if (RegistryLookups.lookupItem(registeredItem).getPath().contains("plank")) {
-                    atomicPlankStacks.get().add(new ItemStack(registeredItem, Config.SAWMILL_PRIMARY_OUTPUT_COUNT.get()));
-                }
-            });
-            inputItemAcceptor.addIngredients(VanillaTypes.ITEM_STACK, atomicLogStacks.get());
-            primaryItemOutputAcceptor.addIngredients(VanillaTypes.ITEM_STACK, atomicPlankStacks.get());
+            // Index-matched lists, so JEI cycles each log alongside its own planks.
+            List<ItemStack> logStacks = new ArrayList<>();
+            List<ItemStack> plankStacks = new ArrayList<>();
+            for (SawmillParser.LogAndPlank logAndPlank : ((SawmillParser) recipe.getParser()).logsAndPlanks()) {
+                logStacks.add(logAndPlank.log().copyWithCount(Config.SAWMILL_LOG_CONSUMPTION_RATE.get()));
+                plankStacks.add(logAndPlank.plank().copy());
+            }
+            inputItemAcceptor.addIngredients(VanillaTypes.ITEM_STACK, logStacks);
+            primaryItemOutputAcceptor.addIngredients(VanillaTypes.ITEM_STACK, plankStacks);
 
 
             // Secondary Output

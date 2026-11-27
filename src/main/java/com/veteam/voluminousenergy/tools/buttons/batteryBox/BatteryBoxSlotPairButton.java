@@ -33,6 +33,13 @@ public class BatteryBoxSlotPairButton extends VEIOButton {
         this.isTopIngress = veBatterySwitchManager.isFlipped();
     }
 
+    /**
+     * Stays on screen whether or not the IO menu is open.
+     */
+    @Override
+    public void toggleRender(boolean bool) {
+    }
+
     @Override
     public void renderWidget(GuiGraphics matrixStack, int p_renderButton1, int p_renderButton2, float p_renderButton3) {
         RenderSystem.setShaderTexture(0, GUI_TOOLS);

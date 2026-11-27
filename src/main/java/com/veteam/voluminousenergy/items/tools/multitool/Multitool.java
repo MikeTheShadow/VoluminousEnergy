@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Multitool extends VEItem {
+    private static final int FUEL_PER_REFUEL = 50;
 
     //TODO add to config
     private static final int TEMP_TANK_CAPACITY = VETileEntity.DEFAULT_TANK_CAPACITY;
@@ -162,20 +163,8 @@ public class Multitool extends VEItem {
 
     @Override
     public float getDestroySpeed(@NotNull ItemStack itemStack, @NotNull BlockState blockStateToMine) {
-        int energy = itemStack.getOrDefault(VEDataComponents.MULTI_TOOL_ENERGY,0);
-        if(energy < 1) {
-            IFluidHandlerItem capability = itemStack.getCapability(Capabilities.FluidHandler.ITEM);
-            FluidStack drainedFluid = capability.drain(50, IFluidHandler.FluidAction.EXECUTE);
-            if(drainedFluid.isEmpty()) {
-                return 0f;
-            }
-
-            int energyPerTick = CombustibleFluidsData.getEnergyPerTick(drainedFluid);
-            int multiplier = 20;
-            int inputAmount = drainedFluid.getAmount();
-
-            int usages = Math.round(inputAmount * ((energyPerTick * multiplier) / 1000f));
-            itemStack.set(VEDataComponents.MULTI_TOOL_ENERGY, usages + energy); // Add energy because if it's 0.2 for example we want to keep that
+        if (!hasPower(itemStack)) {
+            return 0f;
         }
 
         BitItem bit = getBestBitForBlock(itemStack, blockStateToMine);
@@ -187,6 +176,36 @@ public class Multitool extends VEItem {
         return bit.getBitItemData().getTier().getSpeed();
     }
 
+    /**
+     * Whether the Multitool has energy left or combustible fuel to turn into energy. It only checks,
+     * so asking for the mining speed never uses fuel.
+     */
+    private static boolean hasPower(ItemStack multitool) {
+        if (multitool.getOrDefault(VEDataComponents.MULTI_TOOL_ENERGY, 0) > 0) {
+            return true;
+        }
+        IFluidHandlerItem tank = multitool.getCapability(Capabilities.FluidHandler.ITEM);
+        return tank != null && CombustibleFluidsData.getEnergyPerTick(tank.drain(FUEL_PER_REFUEL, IFluidHandler.FluidAction.SIMULATE)) > 0;
+    }
+
+    /**
+     * Turns the next 50 mB of fuel into block breaks once the Multitool's energy has run out.
+     */
+    private static void refuel(ItemStack multitool) {
+        int energy = multitool.getOrDefault(VEDataComponents.MULTI_TOOL_ENERGY, 0);
+        IFluidHandlerItem tank = multitool.getCapability(Capabilities.FluidHandler.ITEM);
+        if (energy >= 1 || tank == null) {
+            return;
+        }
+        FluidStack drainedFluid = tank.drain(FUEL_PER_REFUEL, IFluidHandler.FluidAction.EXECUTE);
+        if (drainedFluid.isEmpty()) {
+            return;
+        }
+        int energyPerTick = CombustibleFluidsData.getEnergyPerTick(drainedFluid);
+        int usages = Math.round(drainedFluid.getAmount() * ((energyPerTick * 20) / 1000f));
+        multitool.set(VEDataComponents.MULTI_TOOL_ENERGY, usages + energy);
+    }
+
     @Override
     public boolean hurtEnemy(ItemStack stack, @NotNull LivingEntity attackee, @NotNull LivingEntity attacker) {
         stack.hurtAndBreak(0, attacker, EquipmentSlot.MAINHAND);
@@ -195,8 +214,10 @@ public class Multitool extends VEItem {
 
     @Override
     public boolean mineBlock(@NotNull ItemStack stack, @NotNull Level level, @NotNull BlockState blockState, @NotNull BlockPos pos, @NotNull LivingEntity player) {
-        Integer energy = stack.getOrDefault(VEDataComponents.MULTI_TOOL_ENERGY,0);
-        stack.set(VEDataComponents.MULTI_TOOL_ENERGY,--energy);
+        if (!level.isClientSide()) {
+            refuel(stack);
+            stack.set(VEDataComponents.MULTI_TOOL_ENERGY, Math.max(0, stack.getOrDefault(VEDataComponents.MULTI_TOOL_ENERGY, 0) - 1));
+        }
         BitItem selected = getBestBitForBlock(stack, blockState);
         if (selected == null) {
             stack.set(VEDataComponents.TOOL_TYPE, 0);

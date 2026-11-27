@@ -25,10 +25,15 @@ public class ToolingStationProcessor implements AbstractRecipeProcessor {
             int remaining = capacity - current;
             if (remaining <= 0)
                 return;
-            FluidStack fluidStack = tank.getTank().drain(remaining, IFluidHandler.FluidAction.EXECUTE);
-            if (fluidStack.isEmpty())
+            FluidStack available = tank.getTank().drain(remaining, IFluidHandler.FluidAction.SIMULATE);
+            if (available.isEmpty())
                 return;
-            fluidHandler.fill(fluidStack, IFluidHandler.FluidAction.EXECUTE);
+            int accepted = fluidHandler.fill(available, IFluidHandler.FluidAction.SIMULATE);
+            if (accepted <= 0)
+                return;
+            fluidHandler.fill(tank.getTank().drain(accepted, IFluidHandler.FluidAction.EXECUTE), IFluidHandler.FluidAction.EXECUTE);
+            tile.setChanged();
+            tile.markFluidInputDirty();
         }
     }
 

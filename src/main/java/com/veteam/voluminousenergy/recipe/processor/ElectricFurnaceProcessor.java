@@ -20,31 +20,34 @@ public class ElectricFurnaceProcessor extends BasicProcessor {
     @Override
     public boolean validateRecipe(VETileEntity tile) {
         Level level = tile.getLevel();
-        ItemStack furnaceInput = tile.getInventory().getStackInSlot(0);
-        var blastingRecipeNew = level.getRecipeManager()
-                .getRecipeFor(RecipeType.BLASTING, new SingleRecipeInput(furnaceInput.copy()), level).orElse(null);
-        if (blastingRecipeNew != null) {
-            blastingRecipe = blastingRecipeNew;
-            updateCounter(200,tile);
-            return true;
-        } else
-            blastingRecipe = null;
-        var furnaceRecipeNew = level.getRecipeManager()
-                .getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(furnaceInput.copy()), level).orElse(null);
-        if (furnaceRecipeNew != null) {
-            furnaceRecipe = furnaceRecipeNew;
-            updateCounter(200,tile);
-            return true;
-        } else
-            furnaceRecipe = null;
-        tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(0, 0));
-        this.setRecipeReady(false);
-        return false;
+        SingleRecipeInput input = new SingleRecipeInput(tile.getInventory().getStackInSlot(0).copy());
+        RecipeHolder<?> previous = blastingRecipe != null ? blastingRecipe : furnaceRecipe;
+        blastingRecipe = level.getRecipeManager().getRecipeFor(RecipeType.BLASTING, input, level).orElse(null);
+        furnaceRecipe = blastingRecipe != null ? null : level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, input, level).orElse(null);
+        RecipeHolder<?> current = blastingRecipe != null ? blastingRecipe : furnaceRecipe;
+
+        if (current == null) {
+            tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(0, 0));
+            tile.setLit(false);
+            this.setRecipeReady(false);
+            return false;
+        }
+        // A different input starts over; a processor freshly loaded from a save has no previous recipe
+        // and keeps the saved progress.
+        if (previous != null && !previous.id().equals(current.id())) {
+            tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(0, 0));
+        }
+        // Blasting results take as long as in a vanilla furnace, twice the blasting recipe's time.
+        int cookTime = blastingRecipe != null ? 2 * blastingRecipe.value().getCookingTime() : furnaceRecipe.value().getCookingTime();
+        updateCounter(cookTime, tile);
+        return true;
     }
 
     @Override
     public boolean processRecipe(VETileEntity tile) {
-        if (!tile.consumeEnergy())
+        boolean powered = tile.consumeEnergy();
+        tile.setLit(powered);
+        if (!powered)
             return false;
         int soundTick = tile.getData(VEAttachments.SOUND_TICK);
         if (++soundTick == 19) {
@@ -88,7 +91,7 @@ public class ElectricFurnaceProcessor extends BasicProcessor {
 
     boolean canInsertIntoResult(Recipe<?> recipe, RegistryAccess access, ItemStack currentStack) {
         ItemStack result = recipe.getResultItem(access);
-        if (!result.is(currentStack.getItem()) && !currentStack.isEmpty())
+        if (!currentStack.isEmpty() && !ItemStack.isSameItemSameComponents(result, currentStack))
             return false;
         return result.getCount() + currentStack.getCount() <= result.getMaxStackSize();
     }

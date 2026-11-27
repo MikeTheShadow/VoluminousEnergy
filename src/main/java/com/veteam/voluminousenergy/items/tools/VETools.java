@@ -4,6 +4,7 @@ import com.veteam.voluminousenergy.VoluminousEnergy;
 import com.veteam.voluminousenergy.items.VEItems;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -16,10 +17,10 @@ import static com.veteam.voluminousenergy.items.VEItems.VE_ITEM_REGISTRY;
 public class VETools {
 
     // Material Tiers
-    public static final TagKey<Block> ALUMINUM_TIER_TAG = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(VoluminousEnergy.MODID, "incorrect_for_iron_tool"));
+    public static final TagKey<Block> ALUMINUM_TIER_TAG = BlockTags.INCORRECT_FOR_IRON_TOOL;
     public static final Tier ALUMINUM = new VEItemToolTier(250, 6.6F, 2.0F, ALUMINUM_TIER_TAG, 14, () -> Ingredient.of(VEItems.ALUMINUM_INGOT.get())); // Actual tier
 
-    public static final TagKey<Block> CARBON_TIER_TAG = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(VoluminousEnergy.MODID, "incorrect_for_stone_tool"));
+    public static final TagKey<Block> CARBON_TIER_TAG = BlockTags.INCORRECT_FOR_STONE_TOOL;
     public static final Tier CARBON = new VEItemToolTier(95, 4.0F, 0.8F, CARBON_TIER_TAG, 5, () -> Ingredient.of(VEItems.CARBON_BRICK.get())); // Actual tier
 
     public static final TagKey<Block> TITANIUM_TIER_TAG = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(VoluminousEnergy.MODID, "incorrect_for_titanium_tool"));

@@ -10,13 +10,16 @@ import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FlowingFluid;
-import net.minecraft.world.level.pathfinder.PathComputationType;
+import net.minecraft.world.level.pathfinder.PathType;
+import org.jetbrains.annotations.Nullable;
 
 import java.lang.ref.Reference;
 import java.util.Optional;
@@ -35,14 +38,19 @@ public class AcidFlowingFluidBlock extends VEFlowingFluidBlock {
 
     @Override
     public void entityInside(BlockState state, Level worldIn, BlockPos pos, Entity entityIn) {
-
-        entityIn.hurt(VEDamageTypes.acid(worldIn), Config.ACID_DAMAGE.get().floatValue() * acidStrength);
+        if (!worldIn.isClientSide()) {
+            entityIn.hurt(VEDamageTypes.acid(worldIn), Config.ACID_DAMAGE.get().floatValue() * acidStrength);
+        }
 
         super.entityInside(state, worldIn, pos, entityIn);
     }
 
+    /**
+     * Marks acid as damaging so mobs path around it. Vanilla treats every fluid but lava as safe to
+     * path through.
+     */
     @Override
-    protected boolean isPathfindable(BlockState state, PathComputationType pathComputationType) {
-        return true;
+    public @Nullable PathType getBlockPathType(BlockState state, BlockGetter level, BlockPos pos, @Nullable Mob mob) {
+        return PathType.DAMAGE_OTHER;
     }
 }

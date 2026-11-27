@@ -1,6 +1,5 @@
 package com.veteam.voluminousenergy.recipe.processor;
 
-import com.veteam.voluminousenergy.VoluminousEnergy;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
 import com.veteam.voluminousenergy.blocks.tiles.inventory.VEItemStackHandler;
 import com.veteam.voluminousenergy.items.batteries.VEEnergyItem;
@@ -89,13 +88,10 @@ public class BatteryBoxProcessor implements AbstractRecipeProcessor {
         if (toReceive <= 0)
             return itemEnergy.getEnergyStored() == itemEnergy.getMaxEnergyStored();
 
-        int extracted = tileEnergy.extractEnergy(toReceive, false);
-
-        VoluminousEnergy.LOGGER.info("Extracted: " + extracted);
-
-        int stored = itemEnergy.receiveEnergy(extracted, false);
-
-        VoluminousEnergy.LOGGER.info("Stored: " + stored);
+        int accepted = itemEnergy.receiveEnergy(toReceive, true);
+        if (accepted > 0) {
+            itemEnergy.receiveEnergy(tileEnergy.extractEnergy(accepted, false), false);
+        }
 
         return itemEnergy.getEnergyStored() == itemEnergy.getMaxEnergyStored();
     }

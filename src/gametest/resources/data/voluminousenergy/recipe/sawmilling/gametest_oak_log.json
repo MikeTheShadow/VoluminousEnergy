@@ -1,0 +1,27 @@
+{
+  "type": "voluminousenergy:sawmilling",
+  "is_log_recipe": false,
+  "ingredients": [
+    {
+      "item": "minecraft:oak_log",
+      "count": 1
+    }
+  ],
+  "process_time": 200,
+  "item_results": [
+    {
+      "item": "minecraft:stick",
+      "count": 4
+    },
+    {
+      "item": "voluminousenergy:saw_dust",
+      "count": 1
+    }
+  ],
+  "fluid_results": [
+    {
+      "fluid": "voluminousenergy:tree_sap",
+      "amount": 250
+    }
+  ]
+}

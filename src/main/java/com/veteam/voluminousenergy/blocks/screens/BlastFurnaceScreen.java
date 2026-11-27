@@ -34,7 +34,7 @@ public class BlastFurnaceScreen extends VEContainerScreen<VEContainer> {
 
     @Override
     public void render(GuiGraphics matrixStack, int mouseX, int mouseY, float partialTicks) {
-        this.renderBackground(matrixStack, mouseX, mouseY, partialTicks);
+        setIOMenuAvailable(isStructureValid());
         super.render(matrixStack, mouseX, mouseY, partialTicks);
         this.renderTooltip(matrixStack, mouseX, mouseY);
     }
@@ -82,8 +82,19 @@ public class BlastFurnaceScreen extends VEContainerScreen<VEContainer> {
 
     }
 
+    /**
+     * Whether the multiblock is complete. While it is not, the screen shows only its warning banner.
+     */
+    private boolean isStructureValid() {
+        return tileEntity.getRecipeProcessor() instanceof MultiBlockRecipeProcessor processor && processor.isMultiBlockValid(tileEntity);
+    }
+
     @Override
     protected void renderTooltip(GuiGraphics matrixStack, int mouseX, int mouseY) {
+        if (!isStructureValid()) {
+            super.renderTooltip(matrixStack, mouseX, mouseY);
+            return;
+        }
         if (isHovering(11, 16, 12, 49, mouseX, mouseY)) {
             matrixStack.renderTooltip(this.font, TextUtil.powerBarTooltip(tileEntity.getEnergy(), Config.BLAST_FURNACE_MAX_POWER.get()), mouseX, mouseY);
         } else if (!VoluminousEnergy.JEI_LOADED && isHovering(getTooltipArea(), mouseX, mouseY)) {

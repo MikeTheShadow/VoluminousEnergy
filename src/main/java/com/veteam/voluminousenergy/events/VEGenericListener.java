@@ -49,21 +49,21 @@ public class VEGenericListener {
             if (b.hasInventory()) {
                 event.registerBlock(
                         Capabilities.ItemHandler.BLOCK,
-                        (level, pos, state, be, side) -> ((VETileEntity) be).getCapabilityMap().getItemStackHandler(side, be),
+                        (level, pos, state, be, side) -> be instanceof VETileEntity tile ? tile.getCapabilityMap().getItemStackHandler(side, be) : null,
                         block);
             }
 
             if (b.hasEnergy()) {
                 event.registerBlock(
                         Capabilities.EnergyStorage.BLOCK,
-                        (level, pos, state, be, side) -> ((VETileEntity) be).getCapabilityMap().getEnergyStorage(),
+                        (level, pos, state, be, side) -> be instanceof VETileEntity tile ? tile.getCapabilityMap().getEnergyStorage() : null,
                         block);
             }
 
             if (b.hasFluids()) {
                 event.registerBlock(
                         Capabilities.FluidHandler.BLOCK,
-                        (level, pos, state, be, side) -> ((VETileEntity) be).getCapabilityMap().getFluidHandler(side, be),
+                        (level, pos, state, be, side) -> be instanceof VETileEntity tile ? tile.getCapabilityMap().getFluidHandler(side, be) : null,
                         block);
             }
         }

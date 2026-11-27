@@ -1,5 +1,6 @@
 package com.veteam.voluminousenergy.tools.networking.packets;
 
+import com.veteam.voluminousenergy.blocks.blocks.VEBlocks;
 import com.veteam.voluminousenergy.blocks.containers.VEContainer;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
 import net.minecraft.network.FriendlyByteBuf;
@@ -8,7 +9,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 
@@ -38,8 +38,8 @@ public class BatteryBoxSendOutPowerPacket {
 
     public static void handlePacket(BatteryBoxSendOutPowerPayload packet, AbstractContainerMenu openContainer) {
         if (openContainer instanceof VEContainer container) {
-            BlockEntity tileEntity = container.getTileEntity();
-            if (tileEntity instanceof VETileEntity tile) {
+            VETileEntity tile = container.getTileEntity();
+            if (tile.getType() == VEBlocks.BATTERY_BOX.tile().get() && tile.getEnergy() != null) {
                 tile.setSendsOutPower(packet.status());
                 tile.setChanged();
             }
