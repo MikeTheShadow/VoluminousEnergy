@@ -53,7 +53,7 @@
           "predicates": {
             "minecraft:enchantments": [
               {
-                "enchantment": "minecraft:fortune",
+                "enchantments": "minecraft:fortune",
                 "levels": {
                   "min": 1
                 }

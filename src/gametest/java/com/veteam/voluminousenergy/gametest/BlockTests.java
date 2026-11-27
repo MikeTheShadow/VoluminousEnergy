@@ -85,14 +85,26 @@ public class BlockTests {
     }
 
     /**
-     * A Fortune III pickaxe mines Bauxite Ore into Raw Bauxite rather than the ore block, and the Laser
-     * Pylon and Carbon Shielded Aluminum Machine Frame drop themselves.
+     * A Fortune III pickaxe mines Bauxite Ore into Raw Bauxite rather than the ore block, only Fortune
+     * earns the Raw Sulfur bonus from Galena and Cinnabar Ores, and the Laser Pylon and Carbon Shielded
+     * Aluminum Machine Frame drop themselves.
      */
     private static void lootFortuneAndSelfDrops(GameTestHelper helper) {
         ItemStack fortunePickaxe = enchanted(helper, Items.DIAMOND_PICKAXE, Enchantments.FORTUNE, 3);
         List<ItemStack> bauxite = drops(helper, VEBlocks.BAUXITE_ORE.get(), fortunePickaxe);
         helper.assertTrue(bauxite.stream().anyMatch(stack -> stack.is(VEItems.RAW_BAUXITE.get())), "Bauxite Ore with Fortune III dropped " + bauxite);
         helper.assertFalse(bauxite.stream().anyMatch(stack -> stack.is(VEBlocks.BAUXITE_ORE.get().asItem())), "Bauxite Ore with Fortune III dropped itself");
+
+        // Each break rolls 0 to 2 Raw Sulfur when the bonus applies, so 50 breaks settle both checks.
+        ItemStack efficiencyPickaxe = enchanted(helper, Items.DIAMOND_PICKAXE, Enchantments.EFFICIENCY, 5);
+        for (Block ore : List.of(VEBlocks.GALENA_ORE.get(), VEBlocks.DEEPSLATE_GALENA_ORE.get(), VEBlocks.CINNABAR_ORE.get(), VEBlocks.DEEPSLATE_CINNABAR_ORE.get())) {
+            boolean sulfurWithFortune = false;
+            for (int roll = 0; roll < ROLLS; roll++) {
+                helper.assertFalse(drops(helper, ore, efficiencyPickaxe).stream().anyMatch(stack -> stack.is(VEItems.RAW_SULFUR.get())), ore + " dropped Raw Sulfur to an Efficiency pickaxe");
+                sulfurWithFortune |= drops(helper, ore, fortunePickaxe).stream().anyMatch(stack -> stack.is(VEItems.RAW_SULFUR.get()));
+            }
+            helper.assertTrue(sulfurWithFortune, ore + " never dropped Raw Sulfur with Fortune III");
+        }
 
         ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
         for (Block block : List.of(VEBlocks.DIMENSIONAL_LASER_PYLON.get(), VEBlocks.CARBON_SHIELDED_ALUMINUM_MACHINE_FRAME.get())) {
