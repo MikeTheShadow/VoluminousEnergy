@@ -15,12 +15,16 @@ When sawing logs without a dedicated recipe, the Sawmill SHALL insert the fluid 
 - **WHEN** `SAWMILL_LOG_CONSUMPTION_RATE` is 2 and 1 Oak Log is placed in slot 0
 - **THEN** the Sawmill does not start until at least 2 Oak Logs are present, and consumes 2 logs per craft
 
-### Requirement: Sawmill input validation and JEI display reject stripped logs and output-slot insertion
-The Sawmill SHALL reject stripped logs in the generic log input slot and SHALL reject player or pipe insertion into its item output slots. When JEI is installed, the generic Sawmill log entry SHALL show only valid paired logs and planks and SHALL be omitted when generic log sawing is disabled.
+### Requirement: Sawmill saws stripped logs, refuses output-slot insertion, and JEI shows the logs it takes
+Generic log sawing SHALL accept and saw a stripped log exactly as it does the log it was stripped from, producing that log's planks, sawdust, and fluid. The Sawmill SHALL reject player or pipe insertion into its item output slots of anything other than the planks and sawdust it produces. When JEI is installed, the generic Sawmill log entry SHALL show each log and stripped log it takes paired with its own planks and SHALL be omitted when generic log sawing is disabled.
 
-#### Scenario: Stripped Oak Log offered to Sawmill
-- **WHEN** a hopper tries to insert a Stripped Oak Log into the Sawmill input slot or an item into output slot 1
-- **THEN** both insertions are refused
+#### Scenario: Stripped Oak Log in the Sawmill
+- **WHEN** a hopper inserts a Stripped Birch Log into the Sawmill input slot and the Sawmill is powered
+- **THEN** the Sawmill accepts it and saws it into Birch Planks and Sawdust, the same as a Birch Log
+
+#### Scenario: Stray item offered to an output slot
+- **WHEN** a hopper tries to insert Cobblestone into the Sawmill's plank output slot
+- **THEN** the insertion is refused
 
 ### Requirement: Sawmill matches logs by full id and explicit log recipes take precedence over generic sawing
 Generic log sawing SHALL pair each log with the planks from the same namespace, so a log from another mod that shares a vanilla log's name does not replace the vanilla pairing. A log that has its own Sawmill recipe SHALL run that recipe instead of being refused because the generic log recipe also matches it.

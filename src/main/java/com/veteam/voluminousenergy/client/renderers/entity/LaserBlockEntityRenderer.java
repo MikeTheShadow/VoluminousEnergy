@@ -17,6 +17,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.NotNull;
@@ -158,6 +159,16 @@ public class LaserBlockEntityRenderer implements BlockEntityRenderer<VETileEntit
     @Override
     public boolean shouldRenderOffScreen(@NotNull VETileEntity veTileEntity) {
         return true;
+    }
+
+    /**
+     * Measures the view distance horizontally, as vanilla does for beacon beams, so the beam stays drawn
+     * for players far above or below the laser.
+     */
+    @Override
+    public boolean shouldRender(@NotNull VETileEntity veTileEntity, @NotNull Vec3 cameraPos) {
+        return Vec3.atCenterOf(veTileEntity.getBlockPos()).multiply(1.0, 0.0, 1.0)
+                .closerThan(cameraPos.multiply(1.0, 0.0, 1.0), this.getViewDistance());
     }
 
     private static void renderPart(PoseStack poseStack, VertexConsumer vertexConsumer, float beaconColorR, float beaconColorG, float beaconColorB, float static0P3F, int totalHeight, float height, float f6, float f7, float nfloat1, float f8, float nfloat2, float nfloat3, float nfloat4, float nfloat5, float f16, float f15) {

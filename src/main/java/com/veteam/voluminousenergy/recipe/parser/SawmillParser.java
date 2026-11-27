@@ -18,6 +18,7 @@ import java.util.List;
 public class SawmillParser extends BasicParser {
     private static final String LOG_SUFFIX = "_log";
     private static final String PLANKS_SUFFIX = "_planks";
+    private static final String STRIPPED_PREFIX = "stripped_";
 
 
     private final HashMap<ResourceLocation, LogPlank> cache = new HashMap<>();
@@ -55,15 +56,16 @@ public class SawmillParser extends BasicParser {
 
     /**
      * The planks a log saws into: those with the log's id minus {@code _log} plus {@code _planks}, or
-     * null when the stack is not such a log.
+     * null when the stack is not such a log. A stripped log saws into the planks of the log it was
+     * stripped from.
      */
     @Nullable
     ItemStack getPlankFromLog(ItemStack stack) {
         if (stack.isEmpty()) return null;
         ResourceLocation id = RegistryLookups.lookupItem(stack);
         if (!id.getPath().endsWith(LOG_SUFFIX)) return null;
-        LogPlank logPlank = getCache().get(withoutSuffix(id, LOG_SUFFIX));
-        if (logPlank == null || logPlank.log == null || !logPlank.log.is(stack.getItem())) return null;
+        LogPlank logPlank = getCache().get(woodName(id));
+        if (logPlank == null || !logPlank.isLog(stack)) return null;
         return logPlank.plank;
     }
 
@@ -141,8 +143,13 @@ public class SawmillParser extends BasicParser {
     public List<LogAndPlank> logsAndPlanks() {
         List<LogAndPlank> pairs = new ArrayList<>();
         for (LogPlank logPlank : getCache().values()) {
-            if (logPlank.log != null && logPlank.plank != null && !hasOwnRecipe(logPlank.log)) {
-                pairs.add(new LogAndPlank(logPlank.log, logPlank.plank));
+            if (logPlank.plank == null) {
+                continue;
+            }
+            for (ItemStack log : logPlank.logs()) {
+                if (!hasOwnRecipe(log)) {
+                    pairs.add(new LogAndPlank(log, logPlank.plank));
+                }
             }
         }
         return pairs;
@@ -166,10 +173,14 @@ public class SawmillParser extends BasicParser {
         BuiltInRegistries.ITEM.forEach(registeredItem -> {
             ResourceLocation id = RegistryLookups.lookupItem(registeredItem);
             String path = id.getPath();
-            if (path.startsWith("stripped_")) return;
             if (path.endsWith(LOG_SUFFIX)) {
-                cache.computeIfAbsent(withoutSuffix(id, LOG_SUFFIX), key -> new LogPlank()).log =
-                        new ItemStack(registeredItem, Config.SAWMILL_LOG_CONSUMPTION_RATE.get());
+                LogPlank logPlank = cache.computeIfAbsent(woodName(id), key -> new LogPlank());
+                ItemStack log = new ItemStack(registeredItem, Config.SAWMILL_LOG_CONSUMPTION_RATE.get());
+                if (path.startsWith(STRIPPED_PREFIX)) {
+                    logPlank.strippedLog = log;
+                } else {
+                    logPlank.log = log;
+                }
             } else if (path.endsWith(PLANKS_SUFFIX)) {
                 cache.computeIfAbsent(withoutSuffix(id, PLANKS_SUFFIX), key -> new LogPlank()).plank =
                         new ItemStack(registeredItem, Config.SAWMILL_PRIMARY_OUTPUT_COUNT.get());
@@ -181,9 +192,37 @@ public class SawmillParser extends BasicParser {
         return id.withPath(id.getPath().substring(0, id.getPath().length() - suffix.length()));
     }
 
+    /**
+     * The wood a log id names, shared by its stripped form: {@code minecraft:oak} for both
+     * {@code minecraft:oak_log} and {@code minecraft:stripped_oak_log}.
+     */
+    private static ResourceLocation woodName(ResourceLocation logId) {
+        ResourceLocation wood = withoutSuffix(logId, LOG_SUFFIX);
+        if (!wood.getPath().startsWith(STRIPPED_PREFIX)) {
+            return wood;
+        }
+        return wood.withPath(wood.getPath().substring(STRIPPED_PREFIX.length()));
+    }
+
     private static class LogPlank {
         ItemStack log;
+        ItemStack strippedLog;
         ItemStack plank;
+
+        boolean isLog(ItemStack stack) {
+            return (log != null && log.is(stack.getItem())) || (strippedLog != null && strippedLog.is(stack.getItem()));
+        }
+
+        List<ItemStack> logs() {
+            List<ItemStack> logs = new ArrayList<>();
+            if (log != null) {
+                logs.add(log);
+            }
+            if (strippedLog != null) {
+                logs.add(strippedLog);
+            }
+            return logs;
+        }
 
         public LogPlank() {
         }

@@ -74,6 +74,7 @@ public class ProcessorTests {
         tests.add(GameTestDefinition.of("processor_combustion_toast_symbol", 20, ProcessorTests::combustionToastSymbol));
         tests.add(GameTestDefinition.of("processor_stirling_pauses_when_full", 20, ProcessorTests::stirlingPausesWhenFull));
         tests.add(GameTestDefinition.of("processor_stirling_takes_fuel_after_reload", 20, ProcessorTests::stirlingTakesFuelAfterReload));
+        tests.add(GameTestDefinition.of("processor_primitive_stirling_burns_when_full", 20, ProcessorTests::primitiveStirlingBurnsWhenFull));
         tests.add(GameTestDefinition.of("processor_pump_starts_late_and_spares_waterlogged_blocks", 20, ProcessorTests::pumpStartsLateAndSparesWaterloggedBlocks));
         tests.add(GameTestDefinition.of("processor_furnace_blasts_ores_at_vanilla_speed", 20, ProcessorTests::furnaceBlastsOresAtVanillaSpeed));
         tests.add(GameTestDefinition.of("processor_furnace_restarts_on_new_input", 20, ProcessorTests::furnaceRestartsOnNewInput));
@@ -87,6 +88,7 @@ public class ProcessorTests {
         tests.add(GameTestDefinition.of("processor_sawmill_follows_log_config", 20, ProcessorTests::sawmillFollowsLogConfig));
         tests.add(GameTestDefinition.of("processor_sawmill_explicit_log_recipe_wins", 20, ProcessorTests::sawmillExplicitLogRecipeWins));
         tests.add(GameTestDefinition.of("processor_sawmill_log_plank_pairs", 20, ProcessorTests::sawmillLogPlankPairs));
+        tests.add(GameTestDefinition.of("processor_sawmill_saws_stripped_logs", 20, ProcessorTests::sawmillSawsStrippedLogs));
         tests.add(GameTestDefinition.of("processor_recipe_metadata", 20, ProcessorTests::recipeMetadata));
         tests.add(GameTestDefinition.of("processor_item_recipe_beats_tag_recipe", 20, ProcessorTests::itemRecipeBeatsTagRecipe));
     }
@@ -227,6 +229,26 @@ public class ProcessorTests {
             helper.runAfterDelay(5, () -> {
                 helper.assertValueEqual(generator.getData(VEAttachments.COUNTER_LENGTH).counter(), started.counter(), "burn ticks left while full");
                 GameTestLog.pass(helper, "processor_stirling_pauses_when_full", "");
+            });
+        });
+    }
+
+    /**
+     * A Primitive Stirling Generator has no overburn protection: with a full energy buffer it burns on
+     * and the energy it makes is lost.
+     */
+    private static void primitiveStirlingBurnsWhenFull(GameTestHelper helper) {
+        VETileEntity generator = MachineKit.place(helper, MACHINE, VEBlocks.PRIMITIVE_STIRLING_GENERATOR.block().get());
+        generator.getEnergy().setEnergy(generator.getEnergy().getMaxEnergyStored());
+        generator.getInventory().setStackInSlot(0, new ItemStack(Items.COAL));
+
+        helper.runAfterDelay(2, () -> {
+            CounterLength started = generator.getData(VEAttachments.COUNTER_LENGTH);
+            helper.assertTrue(started.counter() > 0, "the Primitive Stirling Generator did not start a burn");
+            helper.runAfterDelay(5, () -> {
+                helper.assertTrue(generator.getData(VEAttachments.COUNTER_LENGTH).counter() < started.counter(), "the Primitive Stirling Generator held its burn while full");
+                helper.assertValueEqual(generator.getEnergy().getEnergyStored(), generator.getEnergy().getMaxEnergyStored(), "energy stored while full");
+                GameTestLog.pass(helper, "processor_primitive_stirling_burns_when_full", "");
             });
         });
     }
@@ -431,7 +453,7 @@ public class ProcessorTests {
 
     /**
      * Generic log sawing stops when the config turns it off, waits for the configured number of logs,
-     * puts out the configured fluid, and keeps stripped logs and stray items out of its slots.
+     * puts out the configured fluid, takes stripped logs, and keeps stray items out of its slots.
      */
     private static void sawmillFollowsLogConfig(GameTestHelper helper) {
         VETileEntity sawmill = MachineKit.place(helper, MACHINE, VEBlocks.SAWMILL.block().get());
@@ -455,7 +477,7 @@ public class ProcessorTests {
             FluidStack output = logRecipe.getOutputFluid(0);
             helper.assertTrue(output.is(Fluids.WATER) && output.getAmount() == 100, "generic sawing puts out " + output);
         }));
-        helper.assertFalse(parser.canInsertItem(0, new ItemStack(Items.STRIPPED_OAK_LOG)), "the log slot takes a Stripped Oak Log");
+        helper.assertTrue(parser.canInsertItem(0, new ItemStack(Items.STRIPPED_OAK_LOG)), "the log slot refuses a Stripped Oak Log");
         helper.assertFalse(parser.canInsertItem(1, new ItemStack(Items.COBBLESTONE)), "the plank slot takes cobblestone");
         helper.assertTrue(parser.canInsertItem(1, new ItemStack(Items.BIRCH_PLANKS)), "the plank slot refuses Birch Planks");
         GameTestLog.pass(helper, "processor_sawmill_follows_log_config", "");
@@ -476,8 +498,8 @@ public class ProcessorTests {
     }
 
     /**
-     * The logs generic sawing lists, as JEI shows them, pair each log with its own planks, leave out
-     * stripped logs, and leave out logs with their own Sawmill recipe.
+     * The logs generic sawing lists, as JEI shows them, pair each log and stripped log with its own
+     * planks, and leave out logs with their own Sawmill recipe.
      */
     private static void sawmillLogPlankPairs(GameTestHelper helper) {
         SawmillRecipe logRecipe = (SawmillRecipe) VERecipe.getCachedRecipes(SawmillRecipe.RECIPE_TYPE).stream()
@@ -486,9 +508,27 @@ public class ProcessorTests {
         List<SawmillParser.LogAndPlank> pairs = ((SawmillParser) logRecipe.getParser()).logsAndPlanks();
 
         helper.assertTrue(pairs.stream().anyMatch(pair -> pair.log().is(Items.BIRCH_LOG) && pair.plank().is(Items.BIRCH_PLANKS)), "Birch Log is not paired with Birch Planks");
-        helper.assertFalse(pairs.stream().anyMatch(pair -> pair.log().is(Items.STRIPPED_BIRCH_LOG)), "a stripped log is listed");
+        helper.assertTrue(pairs.stream().anyMatch(pair -> pair.log().is(Items.STRIPPED_BIRCH_LOG) && pair.plank().is(Items.BIRCH_PLANKS)), "Stripped Birch Log is not paired with Birch Planks");
         helper.assertFalse(pairs.stream().anyMatch(pair -> pair.log().is(Items.OAK_LOG)), "Oak Log is listed though it has its own recipe");
         GameTestLog.pass(helper, "processor_sawmill_log_plank_pairs", "pairs=" + pairs.size());
+    }
+
+    /**
+     * A Stripped Birch Log saws into Birch Planks, the same as a Birch Log.
+     */
+    private static void sawmillSawsStrippedLogs(GameTestHelper helper) {
+        VETileEntity sawmill = MachineKit.place(helper, MACHINE, VEBlocks.SAWMILL.block().get());
+        sawmill.getInventory().setStackInSlot(0, new ItemStack(Items.STRIPPED_BIRCH_LOG));
+
+        List<VERecipe> candidates = VERecipe.getPotentialRecipes(sawmill);
+        helper.assertValueEqual(candidates.size(), 1, "Sawmill recipes matching a Stripped Birch Log");
+        BasicParser parser = candidates.getFirst().getParser();
+        helper.assertTrue(parser.isCompleteRecipe(sawmill), "a Stripped Birch Log does not complete generic sawing");
+        helper.assertTrue(parser.canCompleteRecipe(sawmill), "the Sawmill cannot take the planks of a Stripped Birch Log");
+        parser.completeRecipe(sawmill);
+        helper.assertTrue(sawmill.getInventory().getStackInSlot(0).isEmpty(), "the Stripped Birch Log was not used up");
+        helper.assertTrue(sawmill.getInventory().getStackInSlot(1).is(Items.BIRCH_PLANKS), "a Stripped Birch Log sawed into " + sawmill.getInventory().getStackInSlot(1));
+        GameTestLog.pass(helper, "processor_sawmill_saws_stripped_logs", "");
     }
 
     /**

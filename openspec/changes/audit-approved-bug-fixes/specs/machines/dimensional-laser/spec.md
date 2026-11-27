@@ -30,8 +30,12 @@ Breaking a Dimensional Laser SHALL NOT reference client-only classes on a dedica
 - **THEN** the second laser's activation sound plays uninterrupted
 
 ### Requirement: Dimensional Laser beams render only within their view distance
-A running Dimensional Laser's beam SHALL stop being drawn once the camera is farther away than the beam's 256-block view distance, even while the laser's chunk stays loaded.
+A running Dimensional Laser's beam SHALL be drawn while the camera is within 256 blocks of the laser measured horizontally, as a vanilla beacon beam is, whatever the camera's height, and SHALL stop being drawn beyond that distance even while the laser's chunk stays loaded.
 
 #### Scenario: Flying away from a running Dimensional Laser
 - **WHEN** a player flies 300 blocks away from a running Dimensional Laser whose chunk stays loaded
 - **THEN** its beam is no longer drawn
+
+#### Scenario: Flying high above a running Dimensional Laser
+- **WHEN** a player hovers 150 blocks straight above a running Dimensional Laser
+- **THEN** its beam is still drawn

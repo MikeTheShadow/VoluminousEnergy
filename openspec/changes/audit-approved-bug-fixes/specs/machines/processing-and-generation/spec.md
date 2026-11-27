@@ -40,6 +40,10 @@ The Stirling Generator (`allowOverflow = false`) SHALL pause fuel consumption an
 - **WHEN** a Stirling Generator with Coal burning reaches 100% energy capacity
 - **THEN** it pauses until space is available rather than voiding generated FE
 
+#### Scenario: Primitive Stirling Generator reaches full energy buffer
+- **WHEN** a Primitive Stirling Generator with Coal burning reaches 100% energy capacity
+- **THEN** it keeps burning its fuel and the FE it makes beyond capacity is lost
+
 ### Requirement: Battery Box, Tooling Station, and Air Compressor transfer resources without voiding or thrashing
 The Battery Box SHALL simulate item energy reception before extracting FE and SHALL NOT log every tick. The Tooling Station SHALL simulate Multitool tank filling before draining its tank and SHALL mark dirty and refresh buckets. The Air Compressor SHALL consume energy each working tick and decrement its counter by 1 per tick without clobbering cycle length or thrashing `LIT` when idle, and SHALL count cave air and void air beside it the same as ordinary air.
 
