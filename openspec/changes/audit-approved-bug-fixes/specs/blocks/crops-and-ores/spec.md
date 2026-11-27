@@ -22,12 +22,16 @@ Saltpeter, Red Saltpeter, Bauxite, Cinnabar, Galena, Rutile, and Eighzo ores, in
 - **WHEN** a player mines Galena Ore with a Fortune II pickaxe
 - **THEN** between 3 and 15 XP drops
 
-### Requirement: Ore loot tables treat only Silk Touch as Silk Touch
-All 11 mod ore loot tables SHALL use Minecraft 1.21's plural `"enchantments"` predicate key for Silk Touch so Fortune, Efficiency, Unbreaking, and Mending pickaxes yield raw ore drops with Fortune bonuses instead of acting as Silk Touch.
+### Requirement: Ore loot tables treat only Silk Touch as Silk Touch and only Fortune as Fortune
+All 11 mod ore loot tables SHALL use Minecraft 1.21's plural `"enchantments"` predicate key for Silk Touch so Fortune, Efficiency, Unbreaking, and Mending pickaxes yield raw ore drops with Fortune bonuses instead of acting as Silk Touch. Galena, Deepslate Galena, Cinnabar, and Deepslate Cinnabar Ore SHALL give their Raw Sulfur bonus only to a Fortune tool.
 
 #### Scenario: Mining Bauxite Ore with a Fortune III pickaxe
 - **WHEN** a player mines Bauxite Ore with a Fortune III pickaxe (without Silk Touch)
 - **THEN** Raw Bauxite drops with Fortune bonus instead of the Bauxite Ore block
+
+#### Scenario: Mining Galena Ore with an Efficiency V pickaxe
+- **WHEN** a player mines Galena Ore with an Efficiency V pickaxe that has no Fortune
+- **THEN** no Raw Sulfur drops
 
 ### Requirement: Craftable machine blocks, Pressure Ladder, Crude Oil, Galena Ore, and Tank models behave consistently
 `carbon_shielded_aluminum_machine_frame` and `laser_pylon` (with pickaxe mineable tag) SHALL drop themselves when mined with the proper tool. Activating a Pressure Ladder SHALL play its on-sound. Flowing Crude Oil SHALL use the same 20-tick delay as its source fluid. `GALENA_ORE_BLOCK_LIGHT_LEVEL` SHALL cap at 15, and Nighalite and Netherite Tank block models SHALL reference existing particle textures.
