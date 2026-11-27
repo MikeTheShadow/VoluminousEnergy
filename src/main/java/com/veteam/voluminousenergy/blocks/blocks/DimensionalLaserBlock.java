@@ -3,12 +3,9 @@ package com.veteam.voluminousenergy.blocks.blocks;
 import com.veteam.voluminousenergy.blocks.blocks.machines.VEFaceableMachineBlock;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntities;
 import com.veteam.voluminousenergy.datagen.VETagDataGenerator;
-import com.veteam.voluminousenergy.sounds.VESounds;
+import com.veteam.voluminousenergy.util.VEClientSide;
 import com.veteam.voluminousenergy.util.VERegistryHelper;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.BlockPos;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.SoundType;
@@ -50,10 +47,7 @@ public class DimensionalLaserBlock extends VEFaceableMachineBlock {
     @Override
     public void destroy(@NotNull LevelAccessor levelAccessor, @NotNull BlockPos blockPos, @NotNull BlockState blockState) {
         if (levelAccessor.isClientSide()) {
-            SoundManager manager = Minecraft.getInstance().getSoundManager();
-            manager.stop(VESounds.ENERGY_BEAM_ACTIVATE.location(), SoundSource.BLOCKS);
-            manager.stop(VESounds.ENERGY_BEAM_FIRED.location(), SoundSource.BLOCKS);
-            return;
+            VEClientSide.stopLaserSounds(blockPos);
         }
         super.destroy(levelAccessor, blockPos, blockState);
     }

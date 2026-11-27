@@ -43,6 +43,20 @@ public class FluidScanner extends Item {
         return ItemUseAnimation.CROSSBOW;
     }
 
+    /**
+     * The chunk's fluids as the RFID chip stores them. A deposit of 0 mB or less cannot be stored and is
+     * left out.
+     */
+    private static List<FluidStack> chipFluids(ChunkFluid chunkFluid) {
+        List<FluidStack> fluids = new ArrayList<>();
+        for (SingleChunkFluid singleChunkFluid : chunkFluid.getFluids()) {
+            if (singleChunkFluid.getAmount() > 0) {
+                fluids.add(new FluidStack(singleChunkFluid.getFluid(), singleChunkFluid.getAmount()));
+            }
+        }
+        return fluids;
+    }
+
     public @NotNull InteractionResult useOn(UseOnContext useOnContext) {
 
         Level level = useOnContext.getLevel();
@@ -76,6 +90,7 @@ public class FluidScanner extends Item {
 
             if (freeSlot == -1) {
                 player.sendSystemMessage(TextUtil.translateString(ChatFormatting.RED, "text.voluminousenergy.rfid.inventory_full"));
+                return InteractionResult.SUCCESS_SERVER;
             } else {
                 for (int slot = 0; slot < inventory.getSlots(); slot++) {
                     ItemStack itemStack = inventory.getStackInSlot(slot);
@@ -87,7 +102,7 @@ public class FluidScanner extends Item {
                             itemStack.setCount(itemStack.getCount() - 1);
                             ItemStack dataStack = new ItemStack(VEItems.RFID_CHIP.get(), 1);
                             data = new ChunkFluidData(chunkAccess.getPos().x(),
-                                    chunkAccess.getPos().z(), new ArrayList<>());
+                                    chunkAccess.getPos().z(), chipFluids(chunkFluid));
                             dataStack.set(VEDataComponents.CHUNK_FLUID_DATA, data);
                             inventory.insertItem(freeSlot, dataStack, false);
                             player.sendSystemMessage(TextUtil.translateString(ChatFormatting.GREEN, "text.voluminousenergy.rfid.write_success"));

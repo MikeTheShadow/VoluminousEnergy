@@ -24,8 +24,8 @@ import static com.veteam.voluminousenergy.util.recipe.VERecipeCodecs.REGISTRY_OX
 
 public class OxidizerFluidsData {
 
-    static final List<VERecipeCodecs.RegistryOxidizerValue> rawData = new ArrayList<>();
-    static HashMap<Fluid, OxidizerProperties> oxidizerFluidData = new HashMap<>();
+    // Replaced whole on each load so readers on another thread never see it half built.
+    private static volatile Map<Fluid, OxidizerProperties> oxidizerFluidData = Map.of();
 
     /**
      * How strongly an oxidizer boosts a burn and how many mB of it one Combustion Generator burn consumes.
@@ -33,8 +33,12 @@ public class OxidizerFluidsData {
     public record OxidizerProperties(float multiplier, int amount) {
     }
 
+    /**
+     * Loads the oxidizer fluid data from the server's data packs, replacing what was loaded before.
+     * Fluid tags are resolved here, so it runs after the server has bound them.
+     */
     public static void loadData(ResourceManager manager) {
-        resetCache();
+        Map<Fluid, OxidizerProperties> data = new HashMap<>();
         Identifier prefix = Identifier.fromNamespaceAndPath("voluminousenergy", "fluid_data/oxidizers");
         Map<Identifier, Resource> resourceLocations = manager.listResources(prefix.getPath(), s -> s.getPath().endsWith(".json"));
 
@@ -43,18 +47,22 @@ public class OxidizerFluidsData {
                 JsonElement jsonElement = JsonParser.parseReader(reader);
                 if (jsonElement != null) {
                     DataResult<VERecipeCodecs.RegistryOxidizerValue> result = REGISTRY_OXIDIZER_FLUID_CODEC.parse(JsonOps.INSTANCE, jsonElement);
-                    result.resultOrPartial(VoluminousEnergy.LOGGER::error)
-                            .ifPresent(rawData::add);
+                    result.resultOrPartial(VoluminousEnergy.LOGGER::error).ifPresent(entry -> {
+                        OxidizerProperties properties = new OxidizerProperties(entry.multiplier(), entry.amount());
+                        for (Fluid fluid : entry.getFluids()) {
+                            data.put(fluid, properties);
+                        }
+                    });
                 }
             } catch (IOException e) {
                 VoluminousEnergy.LOGGER.error("Unable to read oxidizer fluid data ", e);
             }
         }
+        oxidizerFluidData = Map.copyOf(data);
     }
 
 
     public static boolean isOxidizer(FluidStack stack) {
-        buildCache();
         return oxidizerFluidData.containsKey(stack.getFluid());
     }
 
@@ -80,32 +88,14 @@ public class OxidizerFluidsData {
     }
 
     public static List<Fluid> getAllOxidizerFluids() {
-        buildCache();
         return new ArrayList<>(oxidizerFluidData.keySet());
     }
 
-    private static void buildCache() {
-        if (!oxidizerFluidData.isEmpty()) {
-            return;
-        }
-        for (VERecipeCodecs.RegistryOxidizerValue rawItem : rawData) {
-            OxidizerProperties properties = new OxidizerProperties(rawItem.multiplier(), rawItem.amount());
-            for (Fluid fluid : rawItem.getFluids()) {
-                oxidizerFluidData.put(fluid, properties);
-            }
-        }
-    }
-
     public static HashMap<Fluid, OxidizerProperties> getDataForNetworkTransfer() {
-        buildCache();
-        return oxidizerFluidData;
+        return new HashMap<>(oxidizerFluidData);
     }
 
     public static void updateFromPacket(HashMap<Fluid, OxidizerProperties> data) {
-        oxidizerFluidData = data;
-    }
-
-    private static void resetCache() {
-        oxidizerFluidData.clear();
+        oxidizerFluidData = Map.copyOf(data);
     }
 }

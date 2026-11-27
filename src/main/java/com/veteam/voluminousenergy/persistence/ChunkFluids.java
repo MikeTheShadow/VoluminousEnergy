@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
@@ -27,8 +26,7 @@ public class ChunkFluids extends SavedData {
     public static final SavedDataType<ChunkFluids> TYPE = new SavedDataType<>(
             Identifier.fromNamespaceAndPath("voluminousenergy", "chunk_fluids"),
             ChunkFluids::new,
-            CODEC,
-            DataFixTypes.SAVED_DATA_RAIDS);
+            CODEC);
 
     private final Set<ChunkFluid> chunkFluidSet = new HashSet<>();
     private int nextAvailableID;

@@ -1,0 +1,363 @@
+package com.veteam.voluminousenergy.gametest;
+
+import com.veteam.voluminousenergy.blocks.blocks.VEBlocks;
+import com.veteam.voluminousenergy.blocks.containers.VEContainer;
+import com.veteam.voluminousenergy.blocks.containers.VEContainerFactory;
+import com.veteam.voluminousenergy.blocks.containers.VEContainers;
+import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
+import com.veteam.voluminousenergy.items.VEItems;
+import com.veteam.voluminousenergy.items.tools.multitool.VEMultitoolItems;
+import com.veteam.voluminousenergy.tools.networking.packets.BatteryBoxSendOutPowerPacket;
+import com.veteam.voluminousenergy.tools.networking.packets.BatteryBoxSendOutPowerPacket.BatteryBoxSendOutPowerPayload;
+import com.veteam.voluminousenergy.tools.networking.packets.DirectionButtonPacket;
+import com.veteam.voluminousenergy.tools.networking.packets.DirectionButtonPacket.DirectionButtonPayload;
+import com.veteam.voluminousenergy.tools.networking.packets.TankDirectionPacket;
+import com.veteam.voluminousenergy.tools.networking.packets.TankDirectionPacket.TankDirectionPayload;
+import com.veteam.voluminousenergy.util.VEDataComponents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.neoforged.neoforge.items.ItemStackHandler;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Machine menus and inventories opened by a mock player: shift-click transfers, upgrade slots, and
+ * the machine data that loads from a save (spec machines/storage-and-transfer).
+ */
+public class MenuTests {
+    private static final BlockPos MACHINE = new BlockPos(2, 1, 2);
+    private static final int TOP_LEFT_PLAYER_SLOT = 9;
+    private static final int LASER_UPGRADE_SLOT = 3;
+    private static final int MULTITOOL_SLOT = 2;
+    private static final int FIRST_BIT_SLOT = 3;
+    private static final int LAST_BIT_SLOT = 6;
+
+    private MenuTests() {
+    }
+
+    static void register(List<GameTestDefinition> tests) {
+        tests.add(GameTestDefinition.of("menu_shift_click_top_left_player_slot", 20, MenuTests::shiftClickTopLeftPlayerSlot));
+        tests.add(GameTestDefinition.of("menu_shift_click_upgrade_without_upgrade_slot", 20, MenuTests::shiftClickUpgradeWithoutUpgradeSlot));
+        tests.add(GameTestDefinition.of("menu_shift_click_upgrade_into_upgrade_slot", 20, MenuTests::shiftClickUpgradeIntoUpgradeSlot));
+        tests.add(GameTestDefinition.of("menu_saved_consumption_and_upgrade_slot_ignored", 20, MenuTests::savedConsumptionAndUpgradeSlotIgnored));
+        tests.add(GameTestDefinition.of("menu_dimensional_laser_upgrade_slot_refuses_other_items", 20, MenuTests::dimensionalLaserUpgradeSlotRefusesOtherItems));
+        tests.add(GameTestDefinition.of("menu_tooling_station_cursor_swap", 20, MenuTests::toolingStationCursorSwap));
+        tests.add(GameTestDefinition.of("menu_tooling_station_hotbar_swap", 20, MenuTests::toolingStationHotbarSwap));
+        tests.add(GameTestDefinition.of("menu_tooling_station_pickup", 20, MenuTests::toolingStationPickup));
+        tests.add(GameTestDefinition.of("menu_tooling_station_shift_click", 20, MenuTests::toolingStationShiftClick));
+        tests.add(GameTestDefinition.of("menu_tooling_station_shift_click_full_inventory", 20, MenuTests::toolingStationShiftClickFullInventory));
+        tests.add(GameTestDefinition.of("menu_battery_box_packet_ignored_by_tank", 20, MenuTests::batteryBoxPacketIgnoredByTank));
+        tests.add(GameTestDefinition.of("menu_direction_packets_ignore_invalid_directions", 20, MenuTests::directionPacketsIgnoreInvalidDirections));
+    }
+
+    /**
+     * Shift-clicking the only item in the top-left main inventory slot of an otherwise full inventory
+     * in an Aluminum Tank leaves one item, not two.
+     */
+    private static void shiftClickTopLeftPlayerSlot(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            inventory.setItem(slot, new ItemStack(Items.DIRT, 64));
+        }
+        inventory.setItem(TOP_LEFT_PLAYER_SLOT, new ItemStack(Items.DIAMOND));
+        VEContainer menu = open(helper, VEBlocks.ALUMINUM_TANK.block().get(), VEContainers.ALUMINUM_TANK_FACTORY, player);
+
+        menu.quickMoveStack(player, menuIndexOfMainInventorySlot(menu, TOP_LEFT_PLAYER_SLOT));
+        helper.assertValueEqual(count(player, menu.getTileEntity(), Items.DIAMOND), 1, "diamonds in the player and tank inventories");
+        GameTestLog.pass(helper, "menu_shift_click_top_left_player_slot", "");
+    }
+
+    /**
+     * Shift-clicking a Quartz Multiplier in a Battery Box, which has no upgrade slot, leaves it in the
+     * player inventory.
+     */
+    private static void shiftClickUpgradeWithoutUpgradeSlot(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Item quartz = VEItems.QUARTZ_MULTIPLIER.get();
+        player.getInventory().setItem(TOP_LEFT_PLAYER_SLOT, new ItemStack(quartz));
+        VEContainer menu = open(helper, VEBlocks.BATTERY_BOX.block().get(), VEContainers.BATTERY_BOX_FACTORY, player);
+
+        menu.quickMoveStack(player, menuIndexOfMainInventorySlot(menu, TOP_LEFT_PLAYER_SLOT));
+        helper.assertValueEqual(player.getInventory().countItem(quartz), 1, "quartz multipliers in the player inventory");
+        GameTestLog.pass(helper, "menu_shift_click_upgrade_without_upgrade_slot", "");
+    }
+
+    /**
+     * A placed Crusher exposes its upgrade slot, and shift-clicking a Quartz Multiplier moves it there.
+     */
+    private static void shiftClickUpgradeIntoUpgradeSlot(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Item quartz = VEItems.QUARTZ_MULTIPLIER.get();
+        player.getInventory().setItem(TOP_LEFT_PLAYER_SLOT, new ItemStack(quartz));
+        VEContainer menu = open(helper, VEBlocks.CRUSHER.block().get(), VEContainers.CRUSHER_FACTORY, player);
+        int upgradeSlot = VEContainers.CRUSHER_FACTORY.upgradeSlotId();
+
+        helper.assertValueEqual(menu.getTileEntity().getEnergy().getUpgradeSlotId(), upgradeSlot, "the Crusher's upgrade slot");
+        helper.assertValueEqual(menu.getUpgradeSlotId(), upgradeSlot, "the menu's upgrade slot");
+        menu.quickMoveStack(player, menuIndexOfMainInventorySlot(menu, TOP_LEFT_PLAYER_SLOT));
+        helper.assertTrue(menu.getTileEntity().getInventory().getStackInSlot(upgradeSlot).is(quartz), "the Quartz Multiplier is not in the upgrade slot");
+        GameTestLog.pass(helper, "menu_shift_click_upgrade_into_upgrade_slot", "");
+    }
+
+    /**
+     * Loading a Crusher whose save holds a stale consumption and a -1 upgrade slot keeps the values
+     * its factory set.
+     */
+    private static void savedConsumptionAndUpgradeSlotIgnored(GameTestHelper helper) {
+        VETileEntity crusher = MachineKit.place(helper, MACHINE, VEBlocks.CRUSHER.block().get());
+        int consumption = crusher.getEnergy().getConsumption();
+        CompoundTag saved = crusher.saveWithoutMetadata(helper.getLevel().registryAccess());
+        saved.putInt("energy_consumption", consumption + 1000);
+        saved.putInt("upgrade_slot", -1);
+
+        crusher.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+        helper.assertValueEqual(crusher.getEnergy().getConsumption(), consumption, "consumption after load");
+        helper.assertValueEqual(crusher.getEnergy().getUpgradeSlotId(), VEContainers.CRUSHER_FACTORY.upgradeSlotId(), "upgrade slot after load");
+        GameTestLog.pass(helper, "menu_saved_consumption_and_upgrade_slot_ignored", "");
+    }
+
+    /**
+     * The Dimensional Laser's upgrade slot refuses cobblestone and accepts a Quartz Multiplier.
+     */
+    private static void dimensionalLaserUpgradeSlotRefusesOtherItems(GameTestHelper helper) {
+        VETileEntity laser = MachineKit.place(helper, MACHINE, VEBlocks.DIMENSIONAL_LASER.block().get());
+        helper.assertFalse(laser.getInventory().isItemValid(LASER_UPGRADE_SLOT, new ItemStack(Items.COBBLESTONE)), "the upgrade slot accepts cobblestone");
+        helper.assertTrue(laser.getInventory().isItemValid(LASER_UPGRADE_SLOT, new ItemStack(VEItems.QUARTZ_MULTIPLIER.get())), "the upgrade slot refuses a Quartz Multiplier");
+        GameTestLog.pass(helper, "menu_dimensional_laser_upgrade_slot_refuses_other_items", "");
+    }
+
+    /**
+     * Clicking Tooling Station slot 2, which holds Multitool A with a Solarium Drill Bit, with an empty
+     * Multitool B on the cursor leaves the bit on A and no bits on B or in the bit slots.
+     */
+    private static void toolingStationCursorSwap(GameTestHelper helper) {
+        Station station = stationWithMountedMultitool(helper);
+        ItemStack incoming = named(multitoolWith(), "B");
+        station.menu().setCarried(incoming);
+
+        station.menu().clicked(MULTITOOL_SLOT, 0, ContainerInput.PICKUP, station.player());
+        assertBits(helper, station.menu().getCarried(), "Multitool A", VEMultitoolItems.SOLARIUM_DRILL_BIT.get());
+        ItemStack mounted = station.inventory().getStackInSlot(MULTITOOL_SLOT);
+        helper.assertTrue(mounted.has(DataComponents.CUSTOM_NAME), "Multitool B is not in slot 2");
+        assertBits(helper, mounted, "Multitool B");
+        assertBitSlots(helper, station);
+        GameTestLog.pass(helper, "menu_tooling_station_cursor_swap", "");
+    }
+
+    /**
+     * Swapping Multitool A in slot 2 with Multitool B on the hotbar leaves A's bits on A and shows
+     * B's bits in the bit slots.
+     */
+    private static void toolingStationHotbarSwap(GameTestHelper helper) {
+        Station station = stationWithMountedMultitool(helper);
+        station.player().getInventory().setItem(0, named(multitoolWith(VEMultitoolItems.IRON_TRIMMER_BIT.get()), "B"));
+
+        station.menu().clicked(MULTITOOL_SLOT, 0, ContainerInput.SWAP, station.player());
+        assertBits(helper, station.player().getInventory().getItem(0), "Multitool A", VEMultitoolItems.SOLARIUM_DRILL_BIT.get());
+        assertBits(helper, station.inventory().getStackInSlot(MULTITOOL_SLOT), "Multitool B");
+        assertBitSlots(helper, station, VEMultitoolItems.IRON_TRIMMER_BIT.get());
+        GameTestLog.pass(helper, "menu_tooling_station_hotbar_swap", "");
+    }
+
+    /**
+     * Picking Multitool A up out of slot 2 with an empty cursor keeps its bit on it.
+     */
+    private static void toolingStationPickup(GameTestHelper helper) {
+        Station station = stationWithMountedMultitool(helper);
+
+        station.menu().clicked(MULTITOOL_SLOT, 0, ContainerInput.PICKUP, station.player());
+        assertBits(helper, station.menu().getCarried(), "Multitool A", VEMultitoolItems.SOLARIUM_DRILL_BIT.get());
+        assertBitSlots(helper, station);
+        GameTestLog.pass(helper, "menu_tooling_station_pickup", "");
+    }
+
+    /**
+     * Shift-clicking Multitool A out of slot 2 moves it to the player inventory with its bit.
+     */
+    private static void toolingStationShiftClick(GameTestHelper helper) {
+        Station station = stationWithMountedMultitool(helper);
+
+        station.menu().clicked(MULTITOOL_SLOT, 0, ContainerInput.QUICK_MOVE, station.player());
+        Inventory inventory = station.player().getInventory();
+        int slot = findMultitool(inventory);
+        helper.assertTrue(slot >= 0, "Multitool A is not in the player inventory");
+        assertBits(helper, inventory.getItem(slot), "Multitool A", VEMultitoolItems.SOLARIUM_DRILL_BIT.get());
+        assertBitSlots(helper, station);
+        GameTestLog.pass(helper, "menu_tooling_station_shift_click", "");
+    }
+
+    /**
+     * Shift-clicking Multitool A with a full player inventory leaves it in slot 2 with its bit still in
+     * the bit slots.
+     */
+    private static void toolingStationShiftClickFullInventory(GameTestHelper helper) {
+        Station station = stationWithMountedMultitool(helper);
+        Inventory inventory = station.player().getInventory();
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            inventory.setItem(slot, new ItemStack(Items.DIRT, 64));
+        }
+
+        station.menu().clicked(MULTITOOL_SLOT, 0, ContainerInput.QUICK_MOVE, station.player());
+        ItemStack mounted = station.inventory().getStackInSlot(MULTITOOL_SLOT);
+        helper.assertTrue(mounted.is(VEMultitoolItems.MULTI_TOOL.get()), "Multitool A left slot 2");
+        assertBits(helper, mounted, "Multitool A");
+        assertBitSlots(helper, station, VEMultitoolItems.SOLARIUM_DRILL_BIT.get());
+        GameTestLog.pass(helper, "menu_tooling_station_shift_click_full_inventory", "");
+    }
+
+    /**
+     * A Battery Box send-out-power packet sent while an Aluminum Tank's menu is open leaves the tank
+     * alone, and the tank keeps ticking.
+     */
+    private static void batteryBoxPacketIgnoredByTank(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        VEContainer menu = open(helper, VEBlocks.ALUMINUM_TANK.block().get(), VEContainers.ALUMINUM_TANK_FACTORY, player);
+        MachineKit.place(helper, MACHINE.east(), VEBlocks.CRUSHER.block().get());
+
+        BatteryBoxSendOutPowerPacket.handlePacket(new BatteryBoxSendOutPowerPayload(true), menu);
+        helper.assertFalse(menu.getTileEntity().sendsOutPower(), "the tank sends out power");
+        helper.runAfterDelay(2, () -> GameTestLog.pass(helper, "menu_battery_box_packet_ignored_by_tank", ""));
+    }
+
+    /**
+     * Slot and tank direction packets naming a direction outside 0 to 5 change nothing and leave the
+     * slot on its face.
+     */
+    private static void directionPacketsIgnoreInvalidDirections(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        VEContainer menu = open(helper, VEBlocks.DISTILLATION_UNIT.block().get(), VEContainers.DISTILLATION_UNIT_FACTORY, player);
+        VETileEntity unit = menu.getTileEntity();
+        unit.getInventory().setStackInSlot(0, new ItemStack(Items.BUCKET));
+        int facesExposingSlot = facesExposingSlotZero(unit);
+        Direction slotDirection = unit.getSlotManagers().getFirst().getDirection();
+        Direction tankDirection = unit.getRelationalTank(0).getSideDirection();
+
+        DirectionButtonPacket.handlePacket(new DirectionButtonPayload(99, 0), menu);
+        TankDirectionPacket.handlePacket(new TankDirectionPayload(-1, 0), menu);
+        helper.assertValueEqual(unit.getSlotManagers().getFirst().getDirection(), slotDirection, "slot 0 direction");
+        helper.assertValueEqual(unit.getRelationalTank(0).getSideDirection(), tankDirection, "tank 0 direction");
+        helper.assertValueEqual(facesExposingSlotZero(unit), facesExposingSlot, "faces exposing slot 0");
+        GameTestLog.pass(helper, "menu_direction_packets_ignore_invalid_directions", "");
+    }
+
+    private static int facesExposingSlotZero(VETileEntity tile) {
+        int faces = 0;
+        for (Direction side : Direction.values()) {
+            if (!tile.getCapabilityMap().getItemStackHandler(side, tile).getStackInSlot(0).isEmpty()) {
+                faces++;
+            }
+        }
+        return faces;
+    }
+
+    private record Station(VEContainer menu, Player player) {
+        ItemStackHandler inventory() {
+            return menu.getTileEntity().getInventory();
+        }
+    }
+
+    /**
+     * A Tooling Station whose slot 2 holds Multitool A, placed there from the cursor, with its
+     * Solarium Drill Bit moved into bit slot 3.
+     */
+    private static Station stationWithMountedMultitool(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        VEContainer menu = open(helper, VEBlocks.TOOLING_STATION.block().get(), VEContainers.TOOLING_STATION_FACTORY, player);
+        Station station = new Station(menu, player);
+        menu.setCarried(multitoolWith(VEMultitoolItems.SOLARIUM_DRILL_BIT.get()));
+
+        menu.clicked(MULTITOOL_SLOT, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().isEmpty(), "Multitool A was not placed in slot 2");
+        assertBits(helper, station.inventory().getStackInSlot(MULTITOOL_SLOT), "mounted Multitool A");
+        assertBitSlots(helper, station, VEMultitoolItems.SOLARIUM_DRILL_BIT.get());
+        return station;
+    }
+
+    private static ItemStack multitoolWith(Item... bits) {
+        ItemStack multitool = new ItemStack(VEMultitoolItems.MULTI_TOOL.get());
+        List<ItemStack> stacks = new ArrayList<>();
+        for (Item bit : bits) {
+            stacks.add(new ItemStack(bit));
+        }
+        multitool.set(VEDataComponents.ITEM_STACK_LIST_COMPONENT, stacks);
+        return multitool;
+    }
+
+    private static ItemStack named(ItemStack stack, String name) {
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal(name));
+        return stack;
+    }
+
+    private static int findMultitool(Inventory inventory) {
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if (inventory.getItem(slot).is(VEMultitoolItems.MULTI_TOOL.get())) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+
+    private static void assertBits(GameTestHelper helper, ItemStack multitool, String name, Item... expected) {
+        helper.assertTrue(multitool.is(VEMultitoolItems.MULTI_TOOL.get()), name + " is not a Multitool");
+        List<ItemStack> bits = multitool.getOrDefault(VEDataComponents.ITEM_STACK_LIST_COMPONENT, List.of());
+        helper.assertValueEqual(bits.size(), expected.length, "bits on " + name);
+        for (int index = 0; index < expected.length; index++) {
+            helper.assertTrue(bits.get(index).is(expected[index]), name + " holds " + bits.get(index) + " instead of " + expected[index]);
+        }
+    }
+
+    /**
+     * Asserts the bit slots hold the expected bits from slot 3 on and nothing after them.
+     */
+    private static void assertBitSlots(GameTestHelper helper, Station station, Item... expected) {
+        for (int slot = FIRST_BIT_SLOT; slot <= LAST_BIT_SLOT; slot++) {
+            ItemStack stack = station.inventory().getStackInSlot(slot);
+            int index = slot - FIRST_BIT_SLOT;
+            if (index < expected.length) {
+                helper.assertTrue(stack.is(expected[index]), "bit slot " + slot + " holds " + stack + " instead of " + expected[index]);
+            } else {
+                helper.assertTrue(stack.isEmpty(), "bit slot " + slot + " holds " + stack);
+            }
+        }
+    }
+
+    private static VEContainer open(GameTestHelper helper, Block block, VEContainerFactory factory, Player player) {
+        MachineKit.place(helper, MACHINE, block);
+        return factory.create(0, helper.getLevel(), helper.absolutePos(MACHINE), player.getInventory(), player);
+    }
+
+    /**
+     * The menu index of a main inventory slot (9 to 35); the menu lists the player's main inventory
+     * and then the hotbar after the machine's slots.
+     */
+    private static int menuIndexOfMainInventorySlot(VEContainer menu, int inventorySlot) {
+        return menu.slots.size() - Inventory.INVENTORY_SIZE + inventorySlot - Inventory.getSelectionSize();
+    }
+
+    private static int count(Player player, VETileEntity tile, Item item) {
+        int total = player.getInventory().countItem(item);
+        for (int slot = 0; slot < tile.getInventory().getSlots(); slot++) {
+            ItemStack stack = tile.getInventory().getStackInSlot(slot);
+            if (stack.is(item)) {
+                total += stack.getCount();
+            }
+        }
+        return total;
+    }
+}

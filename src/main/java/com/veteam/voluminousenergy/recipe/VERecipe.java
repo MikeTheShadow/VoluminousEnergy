@@ -21,6 +21,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public abstract class VERecipe implements Recipe<RecipeInput> {
 
@@ -30,7 +31,8 @@ public abstract class VERecipe implements Recipe<RecipeInput> {
     public List<FluidStack> fluidOutputList = new ArrayList<>();
     // Built into fluidOutputList on first access, for the same reason as resultTemplates.
     public List<FluidStackTemplate> fluidOutputTemplates = null;
-    private static final HashMap<RecipeType<?>, List<VERecipe>> recipeCache = new HashMap<>();
+    // Replaced whole on each update so the client and an integrated server never see it half built.
+    private static volatile Map<RecipeType<?>, List<VERecipe>> recipeCache = Map.of();
 
     private NonNullList<Ingredient> ingredients = null;
 
@@ -71,6 +73,13 @@ public abstract class VERecipe implements Recipe<RecipeInput> {
     @Nullable
     public Ingredient getIngredient(int id) {
         return hasIngredient(id) ? getIngredients().get(id) : null;
+    }
+
+    /**
+     * Whether the ingredient names an item rather than a tag.
+     */
+    public boolean namesItem(int id) {
+        return id < this.registryIngredients.size() && !this.registryIngredients.get(id).item().isBlank();
     }
 
     @Override
@@ -244,21 +253,23 @@ public abstract class VERecipe implements Recipe<RecipeInput> {
         this.ingredients = null;
     }
 
-    public static List<VERecipe> getCachedRecipes(RecipeType<?> recipeType) {
-        if (!recipeCache.containsKey(recipeType))
-            return new ArrayList<>();
-        return recipeCache.get(recipeType);
+    public static List<VERecipe> getCachedRecipes(@Nullable RecipeType<?> recipeType) {
+        if (recipeType == null) {
+            return List.of();
+        }
+        return recipeCache.getOrDefault(recipeType, List.of());
     }
 
-    // Call after cache has been populated
     public static void updateCache(Iterable<RecipeHolder<?>> recipes) {
-        recipeCache.clear();
+        Map<RecipeType<?>, List<VERecipe>> cache = new HashMap<>();
         for (RecipeHolder<?> holder : recipes) {
             if (holder.value() instanceof VERecipe veRecipe) {
                 veRecipe.setId(holder.id().identifier());
-                recipeCache.computeIfAbsent(veRecipe.getType(), k -> new ArrayList<>()).add(veRecipe);
+                cache.computeIfAbsent(veRecipe.getType(), k -> new ArrayList<>()).add(veRecipe);
             }
         }
+        cache.replaceAll((type, typeRecipes) -> List.copyOf(typeRecipes));
+        recipeCache = Map.copyOf(cache);
     }
 
     public static List<VERecipe> getPotentialRecipes(VETileEntity tile) {
@@ -267,16 +278,36 @@ public abstract class VERecipe implements Recipe<RecipeInput> {
             if (recipe.getParser().isPartialRecipe(tile))
                 recipes.add(recipe);
         }
-        return recipes;
+        return preferNamedItems(recipes, tile);
     }
 
     @Nullable
     public static VERecipe getCompleteRecipe(VETileEntity tile) {
+        List<VERecipe> recipes = new ArrayList<>();
         for (VERecipe recipe : getCachedRecipes(tile.getRecipeType())) {
             if (recipe.getParser().isCompleteRecipe(tile))
-                return recipe;
+                recipes.add(recipe);
         }
-        return null;
+        List<VERecipe> preferred = preferNamedItems(recipes, tile);
+        return preferred.isEmpty() ? null : preferred.getFirst();
+    }
+
+    /**
+     * Drops the recipes that match the machine's inputs only through a tag when another recipe names
+     * the input items themselves, so an item's own recipe overrides a broad tag recipe instead of
+     * leaving the machine with two candidates.
+     */
+    private static List<VERecipe> preferNamedItems(List<VERecipe> recipes, VETileEntity tile) {
+        if (recipes.size() < 2) {
+            return recipes;
+        }
+        List<VERecipe> named = new ArrayList<>();
+        for (VERecipe recipe : recipes) {
+            if (recipe.getParser().namesInputItems(tile)) {
+                named.add(recipe);
+            }
+        }
+        return named.isEmpty() ? recipes : named;
     }
 
     public abstract BasicParser getParser();

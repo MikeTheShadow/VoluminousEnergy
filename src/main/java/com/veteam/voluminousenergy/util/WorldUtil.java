@@ -27,7 +27,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Random;
-import java.util.concurrent.atomic.AtomicReference;
 
 public class WorldUtil {
 
@@ -96,40 +95,40 @@ public class WorldUtil {
     }
 
     public static ArrayList<Pair<Fluid, Integer>> queryForFluids(Level level, BlockPos pos) {
-        AtomicReference<ArrayList<Pair<Fluid, Integer>>> fluidsAtLocation = new AtomicReference<>(new ArrayList<>());
+        ArrayList<Pair<Fluid, Integer>> fluidsAtLocation = new ArrayList<>();
 
         HashMap<ClimateParameters, Double> sampledClimate = sampleClimate(level, pos);
         if (sampledClimate.isEmpty())
-            return fluidsAtLocation.get(); // Return empty as well; Likely client side if this is the case
-        VERecipe.getCachedRecipes(DimensionalLaserRecipe.RECIPE_TYPE).parallelStream().forEach(recipe -> {
+            return fluidsAtLocation; // Return empty as well; Likely client side if this is the case
+        for (VERecipe recipe : VERecipe.getCachedRecipes(DimensionalLaserRecipe.RECIPE_TYPE)) {
             if (recipe instanceof DimensionalLaserRecipe dimensionalLaserRecipe) {
                 FluidClimateSpawn spawn = dimensionalLaserRecipe.getFluidClimateSpawn();
-                if (spawn.checkValidity(sampledClimate)) { // This might be unsafe, would prefer to avoid atomic as this is read-only
-                    fluidsAtLocation.get().add(new Pair<>(spawn.getFluid(), spawn.calculateDepositAmount(sampledClimate, pos, level)));
+                if (spawn.checkValidity(sampledClimate)) {
+                    fluidsAtLocation.add(new Pair<>(spawn.getFluid(), spawn.calculateDepositAmount(sampledClimate, pos, level)));
                 }
             }
-        });
+        }
 
 
         // Add a fluid to the location if no other fluids exist. Can make this if it's only 1 add a pair
-        if (fluidsAtLocation.get().size() == 0 && level instanceof ServerLevel serverLevel) {
+        if (fluidsAtLocation.isEmpty() && level instanceof ServerLevel serverLevel) {
 
             Random random = new Random(randomSeedFromClimate(sampledClimate));
 
             if (random.nextInt(10) > 4) {
 
-                fluidsAtLocation.get().add(new Pair<>(Fluids.WATER,
+                fluidsAtLocation.add(new Pair<>(Fluids.WATER,
                         fallbackFluidAmount(serverLevel, Fluids.WATER, sampledClimate, pos)
                 ));
             } else {
 
-                fluidsAtLocation.get().add(new Pair<>(Fluids.LAVA,
+                fluidsAtLocation.add(new Pair<>(Fluids.LAVA,
                         fallbackFluidAmount(serverLevel, Fluids.LAVA, sampledClimate, pos)
                 ));
             }
         }
 
-        return fluidsAtLocation.get();
+        return fluidsAtLocation;
     }
 
 
@@ -148,10 +147,11 @@ public class WorldUtil {
                 List.of(0, -1, -2, -3, -4, -5, -6, -7)
         );
 
+        // A climate value at or near 0 would make an empty deposit, which cannot be synced to clients.
         if (fluid.isSame(Fluids.WATER) || fluid.isSame(Fluids.FLOWING_WATER)) {
-            return Mth.abs(Mth.ceil((((float) noise.getValue(pos.getX(), pos.getZ(), true) + 1_000)) * sampledClimate.get(ClimateParameters.HUMIDITY)));
+            return Math.max(1, Mth.abs(Mth.ceil((((float) noise.getValue(pos.getX(), pos.getZ(), true) + 1_000)) * sampledClimate.get(ClimateParameters.HUMIDITY))));
         } else if (fluid.isSame(Fluids.LAVA) || fluid.isSame(Fluids.FLOWING_LAVA)) {
-            return Mth.abs(Mth.ceil((((float) noise.getValue(pos.getX(), pos.getZ(), true) + 1_000)) * sampledClimate.get(ClimateParameters.TEMPERATURE)));
+            return Math.max(1, Mth.abs(Mth.ceil((((float) noise.getValue(pos.getX(), pos.getZ(), true) + 1_000)) * sampledClimate.get(ClimateParameters.TEMPERATURE))));
         }
 
         return 250;

@@ -16,13 +16,20 @@ import java.util.function.Supplier;
  * An acid that is also a strong oxidizer: besides its acid damage it sets entities in it on fire.
  */
 public class FumingAcidFlowingFluidBlock extends AcidFlowingFluidBlock {
+    private static final int REFRESH_MARGIN_TICKS = 20;
+
     public FumingAcidFlowingFluidBlock(FlowingFluid flowingFluid, Properties properties, float acidStrength) {
         super(flowingFluid, properties, acidStrength);
     }
 
     @Override
     protected void entityInside(BlockState state, Level worldIn, BlockPos pos, Entity entityIn, InsideBlockEffectApplier insideBlockEffectApplier, boolean movingBlock) {
-        entityIn.setRemainingFireTicks(Math.max(entityIn.getRemainingFireTicks(), Config.ACID_FIRE_DURATION.get()));
+        // Refreshed only once a second's worth has burned off, so fire damages once a second as it
+        // does in vanilla instead of on every tick spent in the acid.
+        int duration = Config.ACID_FIRE_DURATION.get();
+        if (!worldIn.isClientSide() && !entityIn.fireImmune() && entityIn.getRemainingFireTicks() <= duration - REFRESH_MARGIN_TICKS) {
+            entityIn.setRemainingFireTicks(duration);
+        }
         super.entityInside(state, worldIn, pos, entityIn, insideBlockEffectApplier, movingBlock);
     }
 

@@ -54,9 +54,9 @@ public class CapabilityMap {
 
 
     public void moveSlotManagerPos(VESlotManager manager, int direction) {
+        Direction newDir = IntToDirection.IntegerToDirection(direction);
         Direction oldDir = manager.getDirection();
         itemMap.get(oldDir).removeSlotManager(manager);
-        Direction newDir = IntToDirection.IntegerToDirection(direction);
         manager.setDirection(newDir);
         itemMap.get(manager.getDirection()).addSlotManager(manager);
     }

@@ -94,6 +94,7 @@ public class VETagDataGenerator extends BlockTagsProvider {
         incorrectForIron.forEach(incorrectIron -> tag(INCORRECT_FOR_IRON).add(incorrectIron));
         incorrectForDiamond.forEach(incorrectDiamond -> tag(INCORRECT_FOR_DIAMOND).add(incorrectDiamond));
         incorrectForTitanium.forEach(incorrectTitanium -> tag(INCORRECT_FOR_TITANIUM).add(incorrectTitanium));
+        incorrectForTungsten.forEach(incorrectTungsten -> tag(INCORRECT_FOR_TUNGSTEN).add(incorrectTungsten));
         incorrectForNetherite.forEach(incorrectNetherite -> tag(INCORRECT_FOR_NETHERITE).add(incorrectNetherite));
         incorrectForTungstensteel.forEach(incorrectTungstensteel -> tag(INCORRECT_FOR_TUNGSTENSTEEL).add(incorrectTungstensteel));
         incorrectForNighalite.forEach(incorrectNighalite -> tag(INCORRECT_FOR_NIGHALITE).add(incorrectNighalite));
