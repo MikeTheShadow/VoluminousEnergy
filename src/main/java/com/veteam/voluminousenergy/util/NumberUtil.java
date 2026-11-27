@@ -25,23 +25,9 @@ public class NumberUtil {
         return df.format(d);
     }
 
-    public static String numberToString(double num) {
-        if (num < 1_000_000d) {
-            return formatNumber(removeZeros(num));
-        } else if (num < 1_000_000_000d) {
-            return removeZeros(num / 1_000_000d) + " Million"; // TODO: Make translatable
-        } else if (num < 1_000_000_000_000d) {
-            return removeZeros(num / 1_000_000_000d) + " Billion";
-        } else {
-            return removeZeros(num / 1_000_000_000_000d) + " Trillion";
-        }
-    }
-
     public static String numberToString4Fluids(double num) {
         if (num < 1_000) {
-            String toReturn = String.valueOf(num);
-            toReturn += " mB";
-            return toReturn;
+            return removeZeros(num) + " mB";
         } else if (num >= 1_000 && num < 1_000_000d) {
             return removeZeros(num / 1_000) + " B";
         } else if (num < 1_000_000_000d) {
@@ -55,9 +41,7 @@ public class NumberUtil {
 
     public static String numberToString4FE(double num) {
         if (num < 1_000) {
-            String toReturn = String.valueOf(num);
-            toReturn += " FE";
-            return toReturn;
+            return removeZeros(num) + " FE";
         } else if (num >= 1_000 && num < 1_000_000d) {
             return removeZeros(num / 1_000) + " kFE";
         } else if (num < 1_000_000_000d) {
@@ -75,14 +59,5 @@ public class NumberUtil {
 
     public static Component numberToTextComponent4Fluids(double num) {
         return Component.nullToEmpty(numberToString4Fluids(num));
-    }
-
-    public static Component numberToTextComponent(double num) {
-        return Component.nullToEmpty(numberToString(num));
-    }
-
-    public static String numberToString(String numString) {
-        double num = Double.parseDouble(numString);
-        return numberToString(num);
     }
 }

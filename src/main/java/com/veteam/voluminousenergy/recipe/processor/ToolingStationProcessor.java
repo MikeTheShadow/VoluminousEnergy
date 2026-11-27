@@ -17,7 +17,10 @@ public class ToolingStationProcessor implements AbstractRecipeProcessor {
             ResourceHandler<FluidResource> fluidHandler = VEItemCapabilities.getFluidHandler(tile.getInventory(), 2);
             if (fluidHandler == null)
                 return;
-            ResourceHandlerUtil.move(tank.getTank(), fluidHandler, fluid -> true, tank.getTank().getFluidAmount(), null);
+            if (ResourceHandlerUtil.move(tank.getTank(), fluidHandler, fluid -> true, tank.getTank().getFluidAmount(), null) > 0) {
+                tile.setChanged();
+                tile.markFluidInputDirty();
+            }
         }
     }
 

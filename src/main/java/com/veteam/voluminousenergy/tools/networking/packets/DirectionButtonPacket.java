@@ -3,6 +3,7 @@ package com.veteam.voluminousenergy.tools.networking.packets;
 import com.veteam.voluminousenergy.VoluminousEnergy;
 import com.veteam.voluminousenergy.blocks.containers.VEContainer;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
+import com.veteam.voluminousenergy.util.IntToDirection;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -40,6 +41,9 @@ public class DirectionButtonPacket {
     }
 
     public static void handlePacket(DirectionButtonPayload packet, AbstractContainerMenu openContainer) {
+        if (!IntToDirection.isValidDirection(packet.direction())) {
+            return;
+        }
         if (openContainer instanceof VEContainer veContainer) {
             BlockEntity tileEntity = veContainer.getTileEntity();
             if (tileEntity instanceof VETileEntity VETileEntity) {

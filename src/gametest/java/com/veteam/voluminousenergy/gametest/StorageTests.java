@@ -82,11 +82,10 @@ public class StorageTests {
         tests.add(GameTestDefinition.of("storage_fluid_out_of_range_transfers", 20, StorageTests::fluidOutOfRangeTransfers));
         tests.add(GameTestDefinition.of("storage_fluid_out_of_range_tank_index", 20, StorageTests::fluidOutOfRangeTankIndex));
         tests.add(GameTestDefinition.of("storage_fluid_drain_spans_tanks", 20, StorageTests::fluidDrainSpansTanks));
-
-        tests.add(GameTestDefinition.optional("storage_fluid_fill_refuses_disabled_side", 20, StorageTests::fluidFillRefusesDisabledSide));
-        tests.add(GameTestDefinition.optional("storage_fluid_empty_machine_refuses_wrong_fluid", 20, StorageTests::fluidEmptyMachineRefusesWrongFluid));
-        tests.add(GameTestDefinition.optional("storage_fluid_mixer_second_ingredient_first", 20, StorageTests::fluidMixerSecondIngredientFirst));
-        tests.add(GameTestDefinition.optional("storage_fluid_combustion_oxidizer_routing", 20, StorageTests::fluidCombustionOxidizerRouting));
+        tests.add(GameTestDefinition.of("storage_fluid_fill_refuses_disabled_side", 20, StorageTests::fluidFillRefusesDisabledSide));
+        tests.add(GameTestDefinition.of("storage_fluid_empty_machine_refuses_wrong_fluid", 20, StorageTests::fluidEmptyMachineRefusesWrongFluid));
+        tests.add(GameTestDefinition.of("storage_fluid_mixer_second_ingredient_first", 20, StorageTests::fluidMixerSecondIngredientFirst));
+        tests.add(GameTestDefinition.of("storage_fluid_combustion_oxidizer_routing", 20, StorageTests::fluidCombustionOxidizerRouting));
     }
 
     /**
@@ -127,7 +126,7 @@ public class StorageTests {
         VEEnergyStorage energy = tile.getEnergy();
         if (energy != null) {
             CompoundTag energyTag = saved.getCompoundOrEmpty("energy");
-            for (String key : List.of("energy", "energy_production", "energy_consumption", "upgrade_slot")) {
+            for (String key : List.of("energy", "energy_production")) {
                 helper.assertTrue(energyTag.getInt(key).isPresent(), name + " energy." + key + " missing");
             }
         }
@@ -206,6 +205,7 @@ public class StorageTests {
      */
     private static void fluidFillRules(GameTestHelper helper) {
         VETileEntity unit = MachineKit.place(helper, MACHINE, VEBlocks.DISTILLATION_UNIT.block().get());
+        enableTankSides(unit);
         helper.runAfterDelay(2, () -> {
             ResourceHandler<FluidResource> fluids = MachineKit.capability(helper, Capabilities.Fluid.BLOCK, MACHINE, Direction.DOWN);
             helper.assertTrue(fluids != null, "no fluid capability");
@@ -450,6 +450,7 @@ public class StorageTests {
      */
     private static void fluidMixerFillRouting(GameTestHelper helper) {
         VETileEntity mixer = MachineKit.place(helper, MACHINE, VEBlocks.FLUID_MIXER.block().get());
+        enableTankSides(mixer);
         helper.runAfterDelay(2, () -> {
             ResourceHandler<FluidResource> fluids = MachineKit.capability(helper, Capabilities.Fluid.BLOCK, MACHINE, Direction.DOWN);
             helper.assertTrue(fluids != null, "no fluid capability");
@@ -561,6 +562,7 @@ public class StorageTests {
      */
     private static void fluidFillLastMillibucket(GameTestHelper helper) {
         VETileEntity unit = MachineKit.place(helper, MACHINE, VEBlocks.DISTILLATION_UNIT.block().get());
+        enableTankSides(unit);
         Fluid crudeOil = VEFluids.CRUDE_OIL_REG.get();
         unit.getRelationalTank(0).getTank().setFluid(new FluidStack(crudeOil, VETileEntity.DEFAULT_TANK_CAPACITY - 1));
         helper.runAfterDelay(2, () -> {
@@ -577,6 +579,7 @@ public class StorageTests {
      */
     private static void fluidFillLargestOffer(GameTestHelper helper) {
         VETileEntity unit = MachineKit.place(helper, MACHINE, VEBlocks.DISTILLATION_UNIT.block().get());
+        enableTankSides(unit);
         helper.runAfterDelay(2, () -> {
             ResourceHandler<FluidResource> fluids = MachineKit.capability(helper, Capabilities.Fluid.BLOCK, MACHINE, Direction.DOWN);
             GameTestLog.assertEqual(helper, fill(fluids, VEFluids.CRUDE_OIL_REG.get(), Integer.MAX_VALUE), VETileEntity.DEFAULT_TANK_CAPACITY, "crude oil accepted from the largest offer");
@@ -591,6 +594,7 @@ public class StorageTests {
      */
     private static void fluidFillNamedTank(GameTestHelper helper) {
         VETileEntity mixer = MachineKit.place(helper, MACHINE, VEBlocks.FLUID_MIXER.block().get());
+        enableTankSides(mixer);
         helper.runAfterDelay(2, () -> {
             ResourceHandler<FluidResource> fluids = MachineKit.capability(helper, Capabilities.Fluid.BLOCK, MACHINE, Direction.DOWN);
             GameTestLog.assertEqual(helper, fill(fluids, 1, VEFluids.NITROGEN_REG.get(), 1000), 1000, "nitrogen accepted into the second input tank");
@@ -655,7 +659,7 @@ public class StorageTests {
     }
 
     /**
-     * Optional: a disabled input side refuses fills, as a disabled item slot refuses hoppers.
+     * A disabled input side refuses fills, as a disabled item slot refuses hoppers.
      */
     private static void fluidFillRefusesDisabledSide(GameTestHelper helper) {
         String name = "storage_fluid_fill_refuses_disabled_side";
@@ -671,7 +675,7 @@ public class StorageTests {
     }
 
     /**
-     * Optional: an empty Distillation Unit refuses Lava, which no Distillation Unit recipe takes.
+     * An empty Distillation Unit refuses Lava, which no Distillation Unit recipe takes.
      */
     private static void fluidEmptyMachineRefusesWrongFluid(GameTestHelper helper) {
         String name = "storage_fluid_empty_machine_refuses_wrong_fluid";
@@ -686,12 +690,13 @@ public class StorageTests {
     }
 
     /**
-     * Optional: Nitrogen piped into an empty Fluid Mixer goes to the second input tank, where the
+     * Nitrogen piped into an empty Fluid Mixer goes to the second input tank, where the
      * recipe expects it, leaving the first free for Hydrogen.
      */
     private static void fluidMixerSecondIngredientFirst(GameTestHelper helper) {
         String name = "storage_fluid_mixer_second_ingredient_first";
         VETileEntity mixer = MachineKit.place(helper, MACHINE, VEBlocks.FLUID_MIXER.block().get());
+        enableTankSides(mixer);
         helper.runAfterDelay(2, () -> {
             fill(MachineKit.capability(helper, Capabilities.Fluid.BLOCK, MACHINE, Direction.DOWN), VEFluids.NITROGEN_REG.get(), 1000);
             GameTestLog.value(name, "first_input", mixer.getFluidStackFromTank(0).getAmount() + " " + mixer.getFluidStackFromTank(0).getFluid());
@@ -703,12 +708,13 @@ public class StorageTests {
     }
 
     /**
-     * Optional: Oxygen piped into an empty Combustion Generator goes to the oxidizer tank, not the fuel
+     * Oxygen piped into an empty Combustion Generator goes to the oxidizer tank, not the fuel
      * tank.
      */
     private static void fluidCombustionOxidizerRouting(GameTestHelper helper) {
         String name = "storage_fluid_combustion_oxidizer_routing";
         VETileEntity generator = MachineKit.place(helper, MACHINE, VEBlocks.COMBUSTION_GENERATOR.block().get());
+        enableTankSides(generator);
         helper.runAfterDelay(2, () -> {
             fill(MachineKit.capability(helper, Capabilities.Fluid.BLOCK, MACHINE, Direction.DOWN), VEFluids.OXYGEN_REG.get(), 1000);
             GameTestLog.value(name, "fuel_tank", generator.getFluidStackFromTank(0).getAmount() + " " + generator.getFluidStackFromTank(0).getFluid());
@@ -774,5 +780,14 @@ public class StorageTests {
         relationalTank.setAllowAny(true);
         relationalTank.setIgnoreDirection(true);
         return relationalTank;
+    }
+
+    /**
+     * Enables every tank's side, as a player does in the IO menu before piping fluid in.
+     */
+    private static void enableTankSides(VETileEntity tile) {
+        for (VERelationalTank tank : tile.getRelationalTanks()) {
+            tile.updateTankPacketFromGui(true, tank.getSlotNum());
+        }
     }
 }

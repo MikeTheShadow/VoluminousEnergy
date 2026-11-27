@@ -81,9 +81,9 @@ import java.util.function.Supplier;
 
 /**
  * Runs one real recipe through every kind of recipe processor (test plan T2.17 and T2.18), and checks
- * recipe encoding, Blast Furnace heat-source rules, Primitive Blast Furnace charring, and torch yields
- * (specs machines/dimensional-laser, machines/blast-furnace, machines/primitive-blast-furnace, and
- * items/solid-fuels).
+ * recipe encoding, Blast Furnace heat-source rules, Primitive Blast Furnace charring, torch yields, and
+ * Stone Gear crafting (specs machines/dimensional-laser, machines/blast-furnace,
+ * machines/primitive-blast-furnace, items/solid-fuels, and core/lifecycle-and-data).
  */
 public class RecipeTests {
     private static final BlockPos MACHINE = new BlockPos(4, 1, 1);
@@ -148,6 +148,7 @@ public class RecipeTests {
         tests.add(GameTestDefinition.of("recipe_lasing_region_fluids", 20, RecipeTests::lasingRegionFluids));
         tests.add(GameTestDefinition.of("recipe_fluid_ingredient_codec_round_trip", 20, RecipeTests::fluidIngredientCodecRoundTrip));
         tests.add(GameTestDefinition.of("recipe_combustion_fuel_codec_round_trip", 20, RecipeTests::combustionFuelCodecRoundTrip));
+        tests.add(GameTestDefinition.of("recipe_stone_gear_crafts_from_cobblestone_and_stone", 20, RecipeTests::stoneGearCraftsFromCobblestoneAndStone));
         tests.add(GameTestDefinition.of("recipe_decoding_leaves_cache_unchanged", 20, RecipeTests::decodingLeavesCacheUnchanged));
     }
 
@@ -375,6 +376,24 @@ public class RecipeTests {
                 .count();
         GameTestLog.value("recipe_hydroponic_fluid_result", "recipes_with_fluid_results", withFluid);
         GameTestLog.pass(helper, "recipe_hydroponic_fluid_result", withFluid == 0 ? "no recipe has a fluid result" : withFluid + " recipes");
+    }
+
+    /**
+     * The Stone Gear pattern of Cobblestone, and of Stone, crafts a Stone Gear.
+     */
+    private static void stoneGearCraftsFromCobblestoneAndStone(GameTestHelper helper) {
+        for (Item material : List.of(Items.COBBLESTONE, Items.STONE)) {
+            ItemStack block = new ItemStack(material);
+            CraftingInput input = CraftingInput.of(3, 3, List.of(
+                    ItemStack.EMPTY, block, ItemStack.EMPTY,
+                    block, ItemStack.EMPTY, block,
+                    ItemStack.EMPTY, block, ItemStack.EMPTY));
+            ItemStack result = helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+                    .map(recipe -> recipe.value().assemble(input))
+                    .orElse(ItemStack.EMPTY);
+            helper.assertTrue(result.is(VEItems.STONE_GEAR.get()), "the pattern of " + material + " crafts " + result + " instead of a Stone Gear");
+        }
+        GameTestLog.pass(helper, "recipe_stone_gear_crafts_from_cobblestone_and_stone", "");
     }
 
     /**

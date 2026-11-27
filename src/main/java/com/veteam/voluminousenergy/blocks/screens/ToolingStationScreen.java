@@ -3,7 +3,8 @@ package com.veteam.voluminousenergy.blocks.screens;
 import com.veteam.voluminousenergy.VoluminousEnergy;
 import com.veteam.voluminousenergy.blocks.containers.VEContainer;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
-import com.veteam.voluminousenergy.recipe.processor.BasicProcessor;
+import com.veteam.voluminousenergy.items.tools.multitool.Multitool;
+import com.veteam.voluminousenergy.recipe.processor.ToolingStationProcessor;
 import com.veteam.voluminousenergy.tools.VERender;
 import com.veteam.voluminousenergy.util.TextUtil;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -60,10 +61,9 @@ public class ToolingStationScreen extends VEContainerScreen<VEContainer> {
         matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI, i, j, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
         if (tileEntity != null) {
 
-            boolean lightArrow = false;
-
-            if(tileEntity.getRecipeProcessor() instanceof BasicProcessor processor)
-                lightArrow = (processor.getSelectedRecipe() == null);
+            boolean lightArrow = tileEntity.getRecipeProcessor() instanceof ToolingStationProcessor
+                    && tileEntity.getInventory().getResource(2).getItem() instanceof Multitool
+                    && !tileEntity.getFluidStackFromTank(0).isEmpty();
 
             /*Note for this.blit below:
                 p_blit_1_ = starting x for blit on screen

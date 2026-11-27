@@ -6,6 +6,7 @@ import com.veteam.voluminousenergy.fluids.VEFluids;
 import com.veteam.voluminousenergy.items.AmmoniumNitrateBucket;
 import com.veteam.voluminousenergy.items.VEItems;
 import com.veteam.voluminousenergy.items.batteries.VEEnergyItem;
+import com.veteam.voluminousenergy.items.tools.VETools;
 import com.veteam.voluminousenergy.items.tools.multitool.VEMultitoolItems;
 import com.veteam.voluminousenergy.items.tools.multitool.bits.BitItem;
 import com.veteam.voluminousenergy.tools.Config;
@@ -16,6 +17,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -26,6 +29,7 @@ import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -44,9 +48,10 @@ import java.util.function.Supplier;
 
 /**
  * Items: solid fuels, batteries, the multitool, and the Ammonium Nitrate Bucket (test plan T2.23 to
- * T2.28).
+ * T2.28), animal fat drops, tool tiers, and the Solarium sheath (spec items/tools-and-loot).
  */
 public class ItemTests {
+    private static final int COWS = 20;
 
     private ItemTests() {
     }
@@ -58,6 +63,11 @@ public class ItemTests {
         tests.add(GameTestDefinition.of("item_multitool_abilities", 20, ItemTests::multitoolAbilities));
         tests.add(GameTestDefinition.of("item_multitool_fluid_tank", 20, ItemTests::multitoolFluidTank));
         tests.add(GameTestDefinition.of("item_ammonium_nitrate_bucket", 20, ItemTests::ammoniumNitrateBucket));
+        tests.add(GameTestDefinition.of("item_animal_fat_from_fall_deaths", 20, ItemTests::animalFatFromFallDeaths));
+        tests.add(GameTestDefinition.of("item_solarium_sheath_absorbs_new_damage", 20, ItemTests::solariumSheathAbsorbsNewDamage));
+        tests.add(GameTestDefinition.of("item_tool_tiers_limit_harvests", 20, ItemTests::toolTiersLimitHarvests));
+        tests.add(GameTestDefinition.of("item_multitool_takes_only_combustible_fuel", 20, ItemTests::multitoolTakesOnlyCombustibleFuel));
+        tests.add(GameTestDefinition.of("item_multitool_energy_never_negative", 20, ItemTests::multitoolEnergyNeverNegative));
     }
 
     private static Map<Supplier<? extends Item>, Integer> fuels() {
@@ -238,5 +248,87 @@ public class ItemTests {
         AmmoniumNitrateBucket.applyFert(bucket, helper.getLevel(), helper.absolutePos(wheat), player);
         helper.assertTrue(helper.getBlockState(wheat).getValue(BlockStateProperties.AGE_7) > 0, "the wheat did not grow");
         GameTestLog.pass(helper, "item_ammonium_nitrate_bucket", "");
+    }
+
+    /**
+     * A Solarium Pickaxe at 500 damage with one sheath hit left spends the sheath on the next damage and
+     * takes the one after, and a repair passes straight through.
+     */
+    private static void solariumSheathAbsorbsNewDamage(GameTestHelper helper) {
+        ItemStack pickaxe = new ItemStack(VETools.SOLARIUM_PICKAXE.get());
+        pickaxe.setDamageValue(500);
+        pickaxe.set(VEDataComponents.SOLARIUM_DURABILITY_BONUS, 1);
+
+        pickaxe.setDamageValue(501);
+        helper.assertValueEqual(pickaxe.getDamageValue(), 500, "damage after the sheath took the hit");
+        helper.assertValueEqual(pickaxe.get(VEDataComponents.SOLARIUM_DURABILITY_BONUS), 0, "sheath hits left");
+        pickaxe.setDamageValue(501);
+        helper.assertValueEqual(pickaxe.getDamageValue(), 501, "damage after the sheath ran out");
+        pickaxe.setDamageValue(100);
+        helper.assertValueEqual(pickaxe.getDamageValue(), 100, "damage after a repair");
+        GameTestLog.pass(helper, "item_solarium_sheath_absorbs_new_damage", "");
+    }
+
+    /**
+     * Aluminum Pickaxes cannot harvest Obsidian, Carbon Pickaxes cannot harvest Diamond Ore, Tungsten
+     * Pickaxes cannot harvest Eighzo Ore, and any pickaxe harvests a Laser Pylon.
+     */
+    private static void toolTiersLimitHarvests(GameTestHelper helper) {
+        helper.assertFalse(new ItemStack(VETools.ALUMINUM_PICKAXE.get()).isCorrectToolForDrops(Blocks.OBSIDIAN.defaultBlockState()), "an Aluminum Pickaxe harvests Obsidian");
+        helper.assertTrue(new ItemStack(VETools.ALUMINUM_PICKAXE.get()).isCorrectToolForDrops(Blocks.DIAMOND_ORE.defaultBlockState()), "an Aluminum Pickaxe cannot harvest Diamond Ore");
+        helper.assertFalse(new ItemStack(VETools.CARBON_PICKAXE.get()).isCorrectToolForDrops(Blocks.DIAMOND_ORE.defaultBlockState()), "a Carbon Pickaxe harvests Diamond Ore");
+        helper.assertFalse(new ItemStack(VETools.TUNGSTEN_PICKAXE.get()).isCorrectToolForDrops(VEBlocks.EIGHZO_ORE.get().defaultBlockState()), "a Tungsten Pickaxe harvests Eighzo Ore");
+        helper.assertTrue(new ItemStack(Items.WOODEN_PICKAXE).isCorrectToolForDrops(VEBlocks.DIMENSIONAL_LASER_PYLON.get().defaultBlockState()), "a pickaxe cannot harvest a Laser Pylon");
+        GameTestLog.pass(helper, "item_tool_tiers_limit_harvests", "");
+    }
+
+    /**
+     * A Multitool refuses Water and takes Diesel.
+     */
+    private static void multitoolTakesOnlyCombustibleFuel(GameTestHelper helper) {
+        ResourceHandler<FluidResource> tank = ItemAccess.forStack(new ItemStack(VEMultitoolItems.MULTI_TOOL.get())).getCapability(Capabilities.Fluid.ITEM);
+        try (Transaction transaction = Transaction.openRoot()) {
+            helper.assertValueEqual(tank.insert(FluidResource.of(Fluids.WATER), 1000, transaction), 0, "Water taken by a Multitool");
+            helper.assertValueEqual(tank.insert(FluidResource.of(VEFluids.DIESEL_REG.get()), 1000, transaction), 1000, "Diesel taken by a Multitool");
+        }
+        GameTestLog.pass(helper, "item_multitool_takes_only_combustible_fuel", "");
+    }
+
+    /**
+     * An empty Multitool breaking blocks stays at 0 energy, and asking a fueled one for its mining
+     * speed uses no fuel.
+     */
+    private static void multitoolEnergyNeverNegative(GameTestHelper helper) {
+        ItemStack multitool = new ItemStack(VEMultitoolItems.MULTI_TOOL.get());
+        ServerPlayer player = MachineKit.mockPlayer(helper);
+        for (int block = 0; block < 20; block++) {
+            multitool.mineBlock(helper.getLevel(), Blocks.SHORT_GRASS.defaultBlockState(), helper.absolutePos(BlockPos.ZERO), player);
+        }
+        helper.assertValueEqual(multitool.getOrDefault(VEDataComponents.MULTI_TOOL_ENERGY, 0), 0, "energy after breaking grass without fuel");
+
+        ResourceHandler<FluidResource> tank = ItemAccess.forStack(multitool).getCapability(Capabilities.Fluid.ITEM);
+        try (Transaction transaction = Transaction.openRoot()) {
+            tank.insert(FluidResource.of(VEFluids.DIESEL_REG.get()), 1000, transaction);
+            transaction.commit();
+        }
+        multitool.getDestroySpeed(Blocks.STONE.defaultBlockState());
+        ResourceHandler<FluidResource> reread = ItemAccess.forStack(multitool.copy()).getCapability(Capabilities.Fluid.ITEM);
+        helper.assertValueEqual(reread.getAmountAsInt(0), 1000, "Diesel left after asking for the mining speed");
+        GameTestLog.pass(helper, "item_multitool_energy_never_negative", "");
+    }
+
+    /**
+     * Cows killed by fall damage, with no attacker, drop their loot without crashing. Each rolls animal
+     * fat half the time, so at least one of 20 drops some.
+     */
+    private static void animalFatFromFallDeaths(GameTestHelper helper) {
+        for (int index = 0; index < COWS; index++) {
+            Cow cow = helper.spawn(EntityTypes.COW, new BlockPos(2, 2, 2));
+            cow.hurt(helper.getLevel().damageSources().fall(), Float.MAX_VALUE);
+        }
+        helper.runAfterDelay(1, () -> {
+            helper.assertItemEntityPresent(VEItems.ANIMAL_FAT.get());
+            GameTestLog.pass(helper, "item_animal_fat_from_fall_deaths", "");
+        });
     }
 }

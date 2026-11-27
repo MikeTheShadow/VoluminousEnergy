@@ -30,7 +30,7 @@ public abstract class VERNGExperienceRecipe extends VERNGRecipe {
     }
 
     public void setMinExp(int minExp) {
-        this.minExp = minExp;
+        setExperience(minExp, this.maxExp);
     }
 
     public int getMaxExp() {
@@ -38,11 +38,13 @@ public abstract class VERNGExperienceRecipe extends VERNGRecipe {
     }
 
     public void setMaxExp(int maxExp) {
-        this.maxExp = maxExp;
+        setExperience(this.minExp, maxExp);
     }
 
     public void setExperience(int min, int max) {
         this.experience = new VERecipeCodecs.VERecipeExperience(min, max);
+        this.minExp = min;
+        this.maxExp = max;
     }
 
 }

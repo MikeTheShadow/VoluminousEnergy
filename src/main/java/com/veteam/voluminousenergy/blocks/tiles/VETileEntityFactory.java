@@ -81,8 +81,8 @@ public class VETileEntityFactory {
         if (storage == null) {
             newTile.inventory = new VEItemStackHandler(newTile, inventorySize, -1);
         } else {
-            storage.setUpgradeSlotId(containerFactory.upgradeSlotId());
-            newTile.inventory = new VEItemStackHandler(newTile, inventorySize, storage.getUpgradeSlotId());
+            newTile.energy.setUpgradeSlotId(containerFactory.upgradeSlotId());
+            newTile.inventory = new VEItemStackHandler(newTile, inventorySize, containerFactory.upgradeSlotId());
         }
 
         newTile.inventory.setValidator(validator);

@@ -44,13 +44,7 @@ public class AmmoniumNitrateBucket extends BucketItem {
                 level.levelEvent(1505, blockpos, 0);
             }
 
-            if (context.getPlayer() != null && !level.isClientSide()) {
-                if (context.getPlayer().isCreative()) {
-                    context.getPlayer().getInventory().placeItemBackInInventory(new ItemStack(VEFluids.AMMONIUM_NITRATE_SOLUTION_BUCKET_REG.get()), Prediction.SERVER_ONLY);
-                } else {
-                    context.getPlayer().getInventory().placeItemBackInInventory(new ItemStack(Items.BUCKET), Prediction.SERVER_ONLY);
-                }
-            }
+            returnBucket(context);
             return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER);
         } else {
             BlockState blockstate = level.getBlockState(blockpos);
@@ -60,10 +54,26 @@ public class AmmoniumNitrateBucket extends BucketItem {
                     level.levelEvent(1505, blockpos1, 0);
                 }
 
+                returnBucket(context);
                 return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER);
             } else {
                 return super.useOn(context);
             }
+        }
+    }
+
+    /**
+     * Gives back what using up the bucket's contents leaves: an empty bucket, or in Creative the full
+     * bucket the use took.
+     */
+    private static void returnBucket(UseOnContext context) {
+        if (context.getPlayer() == null || context.getLevel().isClientSide()) {
+            return;
+        }
+        if (context.getPlayer().isCreative()) {
+            context.getPlayer().getInventory().placeItemBackInInventory(new ItemStack(VEFluids.AMMONIUM_NITRATE_SOLUTION_BUCKET_REG.get()), Prediction.SERVER_ONLY);
+        } else {
+            context.getPlayer().getInventory().placeItemBackInInventory(new ItemStack(Items.BUCKET), Prediction.SERVER_ONLY);
         }
     }
 
@@ -81,7 +91,7 @@ public class AmmoniumNitrateBucket extends BucketItem {
                 // TODO: Add more checks to ensure more powerful than bonemeal
                 if (level instanceof ServerLevel) {
                     if (block instanceof SaplingBlock) {
-                        blockstate.setValue(BlockStateProperties.STAGE, 1);
+                        blockstate = blockstate.setValue(BlockStateProperties.STAGE, 1);
                         ((SaplingBlock) block).advanceTree((ServerLevel) level, pos, blockstate, level.getRandom());
                         try {
                             ((SaplingBlock) block).advanceTree((ServerLevel) level, pos, blockstate, level.getRandom());

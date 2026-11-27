@@ -430,7 +430,7 @@ public class Config {
         VE_STARTUP_CONFIG_BUILDER.comment("Ore Generation").push(SUBCATEGORY_ORE_GENERATION);
             //Galena
             VE_STARTUP_CONFIG_BUILDER.comment("Galena Ore Settings").push(SUBCATEGORY_GALENA);
-                GALENA_ORE_BLOCK_LIGHT_LEVEL = VE_STARTUP_CONFIG_BUILDER.defineInRange("Galena Light Glow Level", 4, 0, 16);
+                GALENA_ORE_BLOCK_LIGHT_LEVEL = VE_STARTUP_CONFIG_BUILDER.defineInRange("Galena Light Glow Level", 4, 0, 15);
             VE_STARTUP_CONFIG_BUILDER.pop(); // End of Galena
 
             // DEPOSITS
@@ -503,7 +503,7 @@ public class Config {
         COMBUSTION_GENERATOR_BALANCED_MODE = VE_STARTUP_CONFIG_BUILDER.comment("If true, the Combustion Generator will use the process time from the oxidizer's recipe rather than the static process time")
                 .define("Balanced Mode", false);
         COMBUSTION_GENERATOR_FIXED_TICK_TIME = VE_STARTUP_CONFIG_BUILDER.comment("Ticks one Combustion Generator burn (250 mB of fuel) lasts when Balanced Mode is not used.")
-                .defineInRange("Fixed Process Time", 1600, 0, Integer.MAX_VALUE);
+                .defineInRange("Fixed Process Time", 1600, 1, Integer.MAX_VALUE);
     }
 
     private static void setupAqueoulizer(){

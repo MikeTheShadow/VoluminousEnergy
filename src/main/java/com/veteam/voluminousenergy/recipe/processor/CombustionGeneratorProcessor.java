@@ -20,17 +20,20 @@ public class CombustionGeneratorProcessor extends BasicProcessor {
     @Override
     public boolean validateRecipe(VETileEntity tile) {
 
+        // Filled before resuming a burn too, so slots accept fuel right after a reload.
+        this.potentialRecipes = VERecipe.getPotentialRecipes(tile);
         CounterLength counterLength = tile.getData(VEAttachments.COUNTER_LENGTH);
         if (counterLength.counter() > 0) {
+            tile.setLit(true);
             return true;
         }
-        this.potentialRecipes = VERecipe.getPotentialRecipes(tile);
 
         if (this.potentialRecipes.size() == 1) {
             VEEnergyStorage storage = tile.getEnergy();
             VERecipe newRecipe = VERecipe.getCompleteRecipe(tile);
             if (newRecipe == null) {
                 this.selectedRecipe = null;
+                tile.setLit(false);
                 return false;
             }
             if (selectedRecipe != newRecipe) {
@@ -46,8 +49,10 @@ public class CombustionGeneratorProcessor extends BasicProcessor {
             float multiplier = OxidizerFluidsData.getOxidizerMultiplier(oxi);
             int oxidizerAmount = OxidizerFluidsData.getOxidizerAmount(oxi.getFluid());
 
-            if (fuelTank.getTank().getFluidAmount() < COMBUSTION_GENERATOR_CONSUMPTION_AMOUNT
+            if (powerGeneration <= 0 || multiplier <= 0 || oxidizerAmount <= 0
+                    || fuelTank.getTank().getFluidAmount() < COMBUSTION_GENERATOR_CONSUMPTION_AMOUNT
                     || oxiTank.getTank().getFluidAmount() < oxidizerAmount) {
+                tile.setLit(false);
                 return false;
             }
 
@@ -58,16 +63,18 @@ public class CombustionGeneratorProcessor extends BasicProcessor {
             if (Config.COMBUSTION_GENERATOR_BALANCED_MODE.get()) {
                 counter = COMBUSTION_GENERATOR_PROCESS_TIME;
             } else {
-                counter = Config.COMBUSTION_GENERATOR_FIXED_TICK_TIME.get();
+                counter = Math.max(1, Config.COMBUSTION_GENERATOR_FIXED_TICK_TIME.get());
             }
 
             int production = (int) (powerGeneration * multiplier);
             tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(counter, counter));
             storage.setProduction(production);
+            tile.setLit(true);
             return true;
         } else {
             this.selectedRecipe = null;
         }
+        tile.setLit(false);
         return false;
     }
 

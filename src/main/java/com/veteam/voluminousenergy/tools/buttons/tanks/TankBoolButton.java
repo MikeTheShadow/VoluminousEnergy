@@ -27,13 +27,14 @@ public class TankBoolButton extends VEIOButton {
         this.width = 16;
         this.height = 15;
         this.tank = tank;
+        this.enable = tank.getSideStatus();
     }
 
     @Override
     protected void extractContents(GuiGraphicsExtractor matrixStack, int p_renderButton1, int p_renderButton2, float p_renderButton3) {
         if (!render) return;
-        boolean currentStatus = this.tank.getSideStatus();
-        if (!currentStatus) {
+        enable = this.tank.getSideStatus();
+        if (!enable) {
             matrixStack.blit(RenderPipelines.GUI_TEXTURED, texture, getX(), getY(), 213, 0, this.width, this.height, 256, 256);
         } else {
             matrixStack.blit(RenderPipelines.GUI_TEXTURED, texture, getX(), getY(), 213, 15, this.width, this.height, 256, 256);
