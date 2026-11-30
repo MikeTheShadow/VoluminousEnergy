@@ -1,14 +1,14 @@
 ## ADDED Requirements
 
-### Requirement: Changing speed upgrades mid-craft never loops the counter negative
-Inserting or removing a speed upgrade near the end of an active craft SHALL clamp remaining ticks to at least 1 so the counter completes cleanly instead of decrementing below zero forever.
+### Requirement: Changing speed upgrades mid-craft never loops the counter negative or resets progress
+Inserting or removing a speed upgrade near the end of an active craft in either `BasicProcessor.updateCounter` overload (recipe machines, Electric Furnace, Gas Fired Furnace, Air Compressor, Dimensional Laser) SHALL clamp remaining ticks to at least 1 so the counter completes cleanly instead of decrementing below zero forever or resetting back to full `newLength`.
 
 #### Scenario: Inserting 4 Quartz Multipliers near completion of a Crusher craft
 - **WHEN** a Crusher has 5 ticks remaining on a 200-tick craft and the player inserts 4 Quartz Multipliers
 - **THEN** the craft completes on the next tick instead of entering a negative-counter energy drain loop
 
-### Requirement: Input validation works on clients and after generator reload, and LIT state reflects active work
-Machine slot placement checks SHALL accept valid recipe inputs on the client even before server ticking populates a cached recipe list, and Stirling/Primitive Stirling Generators SHALL accept valid fuel after a mid-burn chunk reload. Machines SHALL set `LIT = false` when out of power, when only insufficient partial inputs remain, or when their multiblock structure is invalid.
+### Requirement: Input validation works on clients and after generator reload, and final-tick execution and LIT state are accurate
+Machine slot placement checks SHALL accept valid recipe inputs on the client even before server ticking populates a cached recipe list, and Stirling/Primitive Stirling Generators SHALL accept valid fuel after a mid-burn chunk reload. `BasicProcessor.tick()` SHALL enforce power consumption and multiblock validity on the final tick (`counter <= 1`) before completing a recipe, and machines SHALL set `LIT = false` when out of power, when only insufficient partial inputs remain, when output slots are full/stalled, or when their multiblock structure is invalid.
 
 #### Scenario: Unpowered or incomplete-multiblock machine with valid inputs
 - **WHEN** a player places valid inputs into an unpowered Crusher or an Industrial Blast Furnace missing its casing blocks
@@ -19,8 +19,12 @@ Machine slot placement checks SHALL accept valid recipe inputs on the client eve
 - **THEN** slot 0 accepts the Coal immediately
 
 ### Requirement: A recipe that names an item takes precedence over a tag recipe that also matches it
-When a machine's inputs match both a recipe whose ingredient names the input item and a recipe that matches the item only through an item tag, the machine SHALL run the recipe that names the item instead of refusing both.
+When a machine's inputs match both a recipe whose ingredient names the input item and a recipe that matches the item only through an item tag, the machine SHALL run the recipe that names the item instead of refusing both, and `VERecipe.namesItem()` SHALL handle recipes synced to remote multiplayer or Open-to-LAN clients without throwing `NullPointerException`.
 
 #### Scenario: Crushing Rice Grain
 - **WHEN** a powered Crusher holds Rice Grain, which matches both the seeds crushing recipe (through `c:seeds`) and the Rice Grain crushing recipe
 - **THEN** it runs the Rice Grain recipe and produces 2 Shredded Biomass per grain
+
+#### Scenario: Remote client clicks Rice Grain into a Crusher GUI
+- **WHEN** a remote multiplayer or Open-to-LAN client places Rice Grain into a Crusher GUI after receiving synced recipes
+- **THEN** client-side slot validation succeeds without throwing `NullPointerException`

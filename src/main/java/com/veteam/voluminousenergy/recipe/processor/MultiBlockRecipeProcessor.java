@@ -39,6 +39,11 @@ public class MultiBlockRecipeProcessor extends BasicProcessor {
         return super.processRecipe(tile);
     }
 
+    @Override
+    protected boolean canCompleteFinalTick(VETileEntity tile) {
+        return isMultiBlockValid(tile) && super.canCompleteFinalTick(tile);
+    }
+
     private int counter = 0;
     private boolean lastReading = false;
 

@@ -2,7 +2,6 @@ package com.veteam.voluminousenergy.tools.networking.packets;
 
 import com.veteam.voluminousenergy.VoluminousEnergy;
 import com.veteam.voluminousenergy.blocks.containers.VEContainer;
-import com.veteam.voluminousenergy.blocks.screens.VEContainerScreen;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
 import com.veteam.voluminousenergy.util.IntToDirection;
 import net.minecraft.network.FriendlyByteBuf;
@@ -52,7 +51,8 @@ public class DirectionButtonPacket {
                 VETileEntity.setChanged();
             }
         } else {
-            VoluminousEnergy.LOGGER.warn("DirectionButtonPacket: Not a valid container." + openContainer.getClass().getName());
+            VoluminousEnergy.LOGGER.warn("DirectionButtonPacket: Not a valid container. {}",
+                    openContainer == null ? "null" : openContainer.getClass().getName());
         }
     }
 }

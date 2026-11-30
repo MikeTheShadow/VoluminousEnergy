@@ -110,7 +110,10 @@ public class DimensionalLaserRecipeProcessor implements AbstractRecipeProcessor 
 
         if (data == null) {
             // Without a chip there is no cycle; a chip put back in starts a fresh one.
-            tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(0, 0));
+            CounterLength existing = tile.getData(VEAttachments.COUNTER_LENGTH);
+            if (existing.counter() != 0 || existing.length() != 0) {
+                tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(0, 0));
+            }
             return;
         }
 

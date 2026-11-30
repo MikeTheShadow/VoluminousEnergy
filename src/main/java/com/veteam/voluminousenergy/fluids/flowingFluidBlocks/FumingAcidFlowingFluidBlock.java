@@ -11,8 +11,6 @@ import net.minecraft.world.level.material.FlowingFluid;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
-import java.util.function.Supplier;
-
 /**
  * An acid that is also a strong oxidizer: besides its acid damage it sets entities in it on fire.
  */
@@ -25,13 +23,19 @@ public class FumingAcidFlowingFluidBlock extends AcidFlowingFluidBlock {
 
     @Override
     public void entityInside(BlockState state, Level worldIn, BlockPos pos, Entity entityIn) {
-        // Refreshed only once a second's worth has burned off, so fire damages once a second as it
-        // does in vanilla instead of on every tick spent in the acid.
-        int duration = Config.ACID_FIRE_DURATION.get();
-        if (!worldIn.isClientSide() && !entityIn.fireImmune() && entityIn.getRemainingFireTicks() <= duration - REFRESH_MARGIN_TICKS) {
-            entityIn.setRemainingFireTicks(duration);
-        }
         super.entityInside(state, worldIn, pos, entityIn);
+        int duration = Config.ACID_FIRE_DURATION.get();
+        if (worldIn.isClientSide() || duration <= 0 || entityIn.fireImmune() || !entityIn.isAlive()) {
+            return;
+        }
+        // Keep fire ticks off multiples of 20 while inside the acid so Entity.baseTick() does not
+        // deal onFire damage on the tick invulnerability expires and replace the acid death message.
+        int targetTicks = duration % REFRESH_MARGIN_TICKS == 0 ? duration - 1 : duration;
+        int current = entityIn.getRemainingFireTicks();
+        if (current < targetTicks && (current <= 0 || current % REFRESH_MARGIN_TICKS == 0
+                || current <= targetTicks - REFRESH_MARGIN_TICKS)) {
+            entityIn.setRemainingFireTicks(targetTicks);
+        }
     }
 
     @OnlyIn(Dist.CLIENT)

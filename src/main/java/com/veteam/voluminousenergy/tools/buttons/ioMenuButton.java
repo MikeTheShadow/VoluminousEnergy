@@ -55,4 +55,8 @@ public class ioMenuButton extends Button {
     public boolean shouldIOBeOpen() {
         return cycled;
     }
+
+    public void setCycled(boolean cycled) {
+        this.cycled = cycled;
+    }
 }

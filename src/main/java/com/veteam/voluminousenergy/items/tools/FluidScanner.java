@@ -128,9 +128,8 @@ public class FluidScanner extends Item {
         player.sendSystemMessage(Component.nullToEmpty(builder.toString()));
 
         ItemStack hand = useOnContext.getItemInHand();
-        ChunkFluidData data = new ChunkFluidData(chunkAccess.getPos().x,chunkAccess.getPos().z,fluid.getFluids().stream()
-                .map(c -> new FluidStack(c.getFluid(),c.getAmount())).toList());
-        hand.set(VEDataComponents.CHUNK_FLUID_DATA,data);
+        ChunkFluidData data = new ChunkFluidData(chunkAccess.getPos().x, chunkAccess.getPos().z, chipFluids(fluid));
+        hand.set(VEDataComponents.CHUNK_FLUID_DATA, data);
 
         return InteractionResult.sidedSuccess(false);
     }

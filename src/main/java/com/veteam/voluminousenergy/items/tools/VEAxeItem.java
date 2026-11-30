@@ -5,14 +5,17 @@ import com.veteam.voluminousenergy.util.ToolUtil;
 import com.veteam.voluminousenergy.util.VEDataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Tier;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 
-import javax.annotation.Nullable;
 import java.util.List;
+import java.util.function.Consumer;
 
 import static net.minecraft.util.Mth.abs;
 
@@ -25,6 +28,11 @@ public class VEAxeItem extends AxeItem {
     public void appendHoverText(ItemStack stack, @Nullable TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         ToolUtil.SolariumTooltipAppend(stack, tooltip);
         super.appendHoverText(stack, context, tooltip, flag);
+    }
+
+    @Override
+    public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, @Nullable T entity, Consumer<Item> onBroken) {
+        return ToolUtil.damageSolariumItem(stack, amount, entity);
     }
 
     @Override

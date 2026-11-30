@@ -48,11 +48,11 @@ Every generator and Battery Box configured to send out power SHALL push energy t
 - **THEN** the generator pushes up to 10 000 FE on that tick instead of 0 FE or 1 000 FE
 
 ### Requirement: Side configuration persists cleanly on mined machines and item slots enforce slot roles
-A mined machine placed next to pipes SHALL expose its saved side directions immediately without stale defaults. Bucket output slots SHALL refuse pipe insertion, bucket input slots SHALL refuse pipe extraction, energy storage SHALL not overflow or lose defaults on partial NBT, bucketless fluids SHALL not void empty buckets, exact-cost remaining energy SHALL be usable, mined tanks SHALL display stored fluid in tooltips, and idle tiles SHALL not broadcast full NBT every tick.
+A mined machine placed next to pipes SHALL expose its saved side directions immediately without stale defaults. Bucket output slots SHALL refuse pipe insertion, bucket input slots SHALL refuse pipe extraction, energy storage and `VERelationalTank.readGuiProperties()` SHALL not overflow, crash on out-of-range directions, or lose defaults on partial NBT, bucketless fluids SHALL not void empty buckets, exact-cost remaining energy SHALL be usable, all 6 tank block loot tables SHALL copy `voluminousenergy:fluid_stack_data` so survival-mined tanks display stored fluid in tooltips (while ignoring empty fluid content components), and idle tiles (including full Solar Panels, unchipped Dimensional Lasers, and idle Battery Boxes) SHALL not broadcast full NBT every tick.
 
 #### Scenario: Mined tank displays stored fluid tooltip
-- **WHEN** a player breaks an Aluminum Tank holding 4 000 mB of Diesel and hovers over the dropped item
-- **THEN** the tooltip displays Diesel and 4 000 mB
+- **WHEN** a player breaks an Aluminum Tank holding 4 000 mB of Diesel in survival (`Block.getDrops`) and hovers over the dropped item
+- **THEN** the dropped item retains `voluminousenergy:fluid_stack_data` and the tooltip displays Diesel and 4 000 mB
 
 #### Scenario: Pipe tries to insert an item into a bucket output slot
 - **WHEN** a hopper pushes cobblestone into a face configured for a machine's bucket output slot

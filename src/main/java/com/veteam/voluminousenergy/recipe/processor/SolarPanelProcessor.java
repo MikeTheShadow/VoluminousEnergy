@@ -24,7 +24,7 @@ public class SolarPanelProcessor implements AbstractRecipeProcessor {
             tile.setChanged();
         }
 
-        if (generation > 0) {
+        if (generation > 0 && !tile.getEnergy().isFullyCharged()) {
             tile.getEnergy().addEnergy(generation);
             tile.setChanged();
         }
