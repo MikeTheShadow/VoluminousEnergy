@@ -13,7 +13,6 @@ import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.pathfinder.PathType;
 import org.jetbrains.annotations.Nullable;
 
-
 /**
  * A fluid block that deals acid damage to every entity in it, scaled from the configured base damage by
  * the acid's strength. Acid damage is not fire damage, so fire immunity does not protect against it.

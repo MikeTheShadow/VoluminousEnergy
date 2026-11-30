@@ -158,6 +158,9 @@ public class SawmillCategory implements IRecipeCategory<SawmillRecipe> {
         IRecipeSlotBuilder fluidOutput = recipeLayout.addSlot(RecipeIngredientRole.OUTPUT, 67, 10);
 
         this.ingredientHandler(recipe, inputItem, primaryOutputItem, secondaryOutputItem, fluidOutput);
+        if (recipe.isLogRecipe() && Config.SAWMILL_ALLOW_NON_SAWMILL_RECIPE_LOGS_TO_BE_SAWED.get()) {
+            recipeLayout.createFocusLink(inputItem, primaryOutputItem);
+        }
     }
 
 }

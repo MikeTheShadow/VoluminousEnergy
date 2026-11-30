@@ -7,10 +7,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Consumer;
 
@@ -28,6 +30,11 @@ public class VEHoeItem extends Item {
         super.appendHoverText(stack, context, tooltipDisplay, tooltip, flag);
     }
 
+
+    @Override
+    public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, @Nullable T entity, Consumer<Item> onBroken) {
+        return ToolUtil.damageSolariumItem(stack, amount, entity);
+    }
 
     @Override
     public void setDamage(ItemStack stack, int damage) {

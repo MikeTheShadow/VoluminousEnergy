@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
-### Requirement: Server-bound machine control packets validate block entity type and direction bounds
-`BatteryBoxSendOutPowerPacket` SHALL modify `sendsOutPower` only when the player's open menu belongs to a Battery Box with energy storage. `DirectionButtonPacket` and `TankDirectionPacket` SHALL ignore direction integers outside `0..5` without mutating or corrupting the machine's capability map.
+### Requirement: Server-bound machine control packets validate block entity type, tank direction rules, and bounds
+`BatteryBoxSendOutPowerPacket` SHALL modify `sendsOutPower` only when the player's open menu belongs to a Battery Box with energy storage. `DirectionButtonPacket` and `TankDirectionPacket` SHALL guard null menus and ignore direction integers outside `0..5` without mutating or corrupting the machine's capability map, and `TankDirectionPacket` SHALL ignore tanks configured with `ignoreDirection = true` so their capability entries are never duplicated.
 
 #### Scenario: Crafted BatteryBoxSendOutPowerPacket sent while viewing a Tank
 - **WHEN** a client sends `BatteryBoxSendOutPowerPayload(true)` while an Aluminum Tank menu is open
@@ -11,6 +11,10 @@
 - **WHEN** a client sends a slot or tank direction packet with `direction = 99`
 - **THEN** the server ignores the packet without throwing or detaching the slot from the machine's capability map
 
+#### Scenario: Crafted TankDirectionPacket sent while viewing an Aluminum Tank
+- **WHEN** a client sends `TankDirectionPacket(direction = 1, tankId = 0)` while an Aluminum Tank (`ignoreDirection = true`) menu is open
+- **THEN** the server ignores the packet and the tank's `CapabilityMap` retains exactly one entry per face
+
 ### Requirement: Open-to-LAN multiplayer syncs combustible and oxidizer fluid data to remote clients
 When an integrated server is opened to LAN, remote clients joining the world or receiving a datapack reload SHALL receive `ClientBoundFluidDataPacket` with the server's combustible and oxidizer fluid definitions.
 
@@ -19,7 +23,7 @@ When an integrated server is opened to LAN, remote clients joining the world or 
 - **THEN** the client receives all combustible and oxidizer fluid definitions from the host
 
 ### Requirement: Machine and tank GUIs render cleanly, sync IO controls, and format numbers in all locales
-All 27 machine and tank screens SHALL render their background once per frame, hide IO button hitboxes when the IO panel is closed, sync `TankBoolButton` state from the tank on open, display the `ToolingStationScreen` arrow indicator for `ToolingStationProcessor`, draw `T0`/`T1`/`T2` labels in `DistillationUnitScreen` IO mode, disable IO button and phantom tooltips over invalid-multiblock warning banners, and show fluid and energy amounts under 1 000 without a trailing `.0`.
+All 27 machine and tank screens SHALL render their background once per frame, hide IO button hitboxes when the IO panel is closed, sync `TankBoolButton` state from the tank on open, display the `ToolingStationScreen` arrow indicator for `ToolingStationProcessor`, draw `T0`/`T1`/`T2` labels in `DistillationUnitScreen` IO mode, close any open IO panel and suppress slot/tank IO labels alongside IO buttons and phantom tooltips over invalid-multiblock warning banners, and show fluid and energy amounts under 1 000 without a trailing `.0`.
 
 #### Scenario: Clicking beside a machine GUI with IO menu closed
 - **WHEN** a player clicks in the empty area left of a Crusher GUI while holding an item with the IO panel closed

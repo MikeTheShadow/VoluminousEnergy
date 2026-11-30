@@ -51,7 +51,8 @@ public class DirectionButtonPacket {
                 VETileEntity.setChanged();
             }
         } else {
-            VoluminousEnergy.LOGGER.warn("DirectionButtonPacket: Not a valid container." + openContainer.getClass().getName());
+            VoluminousEnergy.LOGGER.warn("DirectionButtonPacket: Not a valid container. {}",
+                    openContainer == null ? "null" : openContainer.getClass().getName());
         }
     }
 }

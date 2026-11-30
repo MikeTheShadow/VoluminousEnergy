@@ -28,6 +28,7 @@ public class VEItemStackHandler extends ItemStackHandler {
     }
     private final int upgradeSlotLocation;
     private AbstractItemStackValidator validator;
+    private int suppressedNotifications;
 
     public VEItemStackHandler(VETileEntity tileEntity, int slots) {
         super(slots);
@@ -45,8 +46,19 @@ public class VEItemStackHandler extends ItemStackHandler {
         this.validator = validator;
     }
 
+    public void setSuppressNotifications(boolean suppress) {
+        if (suppress) {
+            suppressedNotifications++;
+        } else if (suppressedNotifications > 0) {
+            suppressedNotifications--;
+        }
+    }
+
     @Override
     protected void onContentsChanged(int slot) {
+        if (suppressedNotifications > 0) {
+            return;
+        }
         tileEntity.setChanged();
         List<VESlotManager> managers = tileEntity.getSlotManagers();
 

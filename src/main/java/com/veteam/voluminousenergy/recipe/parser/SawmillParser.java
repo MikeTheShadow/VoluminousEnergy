@@ -14,14 +14,15 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class SawmillParser extends BasicParser {
     private static final String LOG_SUFFIX = "_log";
     private static final String PLANKS_SUFFIX = "_planks";
     private static final String STRIPPED_PREFIX = "stripped_";
 
-
-    private final HashMap<Identifier, LogPlank> cache = new HashMap<>();
+    // Published atomically as an immutable map so integrated server and client/JEI threads never race.
+    private volatile Map<Identifier, LogPlank> cache;
     private final SawmillRecipe recipe;
 
     public SawmillParser(VERecipe recipe) {
@@ -87,14 +88,17 @@ public class SawmillParser extends BasicParser {
     public boolean canCompleteRecipe(VETileEntity tile) {
         if (recipe.isLogRecipe()) {
             ItemStack plank = getPlankFromLog(tile.getInventory().getStackInSlot(0));
+            if (plank == null) {
+                return false;
+            }
             ItemStack plankOutput = tile.getInventory().getStackInSlot(1);
             ItemStack dustOutput = tile.getInventory().getStackInSlot(2);
             boolean plankValid = plankOutput.isEmpty() ||
-                    (plank.is(plankOutput.getItem()) && plankOutput.getCount() + plank.getCount() <= plankOutput.getMaxStackSize());
+                    (ItemStack.isSameItemSameComponents(plank, plankOutput) && plankOutput.getCount() + plank.getCount() <= plankOutput.getMaxStackSize());
             boolean dustValid = dustOutput.isEmpty() ||
-                    (dustOutput.is(recipe.getResult(0).getItem()) && dustOutput.getCount() + recipe.getResultCount(0) <= dustOutput.getMaxStackSize());
+                    (ItemStack.isSameItemSameComponents(dustOutput, recipe.getResult(0)) && dustOutput.getCount() + recipe.getResultCount(0) <= dustOutput.getMaxStackSize());
 
-            return plankValid && dustValid && tile.getRelationalTank(0).canInsertOutputFluid(recipe,0);
+            return plankValid && dustValid && tile.getRelationalTank(0).canInsertOutputFluid(recipe, 0);
         }
         return super.canCompleteRecipe(tile);
     }
@@ -103,11 +107,14 @@ public class SawmillParser extends BasicParser {
     public void completeRecipe(VETileEntity tile) {
         if (recipe.isLogRecipe()) {
             ItemStack plank = getPlankFromLog(tile.getInventory().getStackInSlot(0));
+            if (plank == null) {
+                return;
+            }
             ItemStack dust = recipe.getResult(0);
             FluidStack stack = recipe.getOutputFluid(0);
             tile.getInventory().extractItem(0, Config.SAWMILL_LOG_CONSUMPTION_RATE.get(), false);
-            tile.getInventory().insertItem(1,plank.copy(), false);
-            tile.getInventory().insertItem(2,dust.copy(), false);
+            tile.getInventory().insertItem(1, plank.copy(), false);
+            tile.getInventory().insertItem(2, dust.copy(), false);
             tile.getRelationalTank(0).fillTank(stack.copy());
             return;
         }
@@ -120,7 +127,10 @@ public class SawmillParser extends BasicParser {
      */
     @Override
     public boolean canInsertItem(int slot, ItemStack stack) {
-        if (sawsLogs()) {
+        if (recipe.isLogRecipe()) {
+            if (!sawsLogs()) {
+                return false;
+            }
             return switch (slot) {
                 case 0 -> getPlankFromLog(stack) != null;
                 case 1 -> isPlank(stack);
@@ -164,17 +174,22 @@ public class SawmillParser extends BasicParser {
         return false;
     }
 
-    HashMap<Identifier, LogPlank> getCache() {
-        if (cache.isEmpty()) buildCache();
-        return cache;
+    Map<Identifier, LogPlank> getCache() {
+        Map<Identifier, LogPlank> current = cache;
+        if (current == null) {
+            current = buildCache();
+            cache = current;
+        }
+        return current;
     }
 
-    void buildCache() {
+    Map<Identifier, LogPlank> buildCache() {
+        HashMap<Identifier, LogPlank> built = new HashMap<>();
         BuiltInRegistries.ITEM.forEach(registeredItem -> {
             Identifier id = RegistryLookups.lookupItem(registeredItem);
             String path = id.getPath();
             if (path.endsWith(LOG_SUFFIX)) {
-                LogPlank logPlank = cache.computeIfAbsent(woodName(id), key -> new LogPlank());
+                LogPlank logPlank = built.computeIfAbsent(woodName(id), key -> new LogPlank());
                 ItemStack log = new ItemStack(registeredItem, Config.SAWMILL_LOG_CONSUMPTION_RATE.get());
                 if (path.startsWith(STRIPPED_PREFIX)) {
                     logPlank.strippedLog = log;
@@ -182,10 +197,11 @@ public class SawmillParser extends BasicParser {
                     logPlank.log = log;
                 }
             } else if (path.endsWith(PLANKS_SUFFIX)) {
-                cache.computeIfAbsent(withoutSuffix(id, PLANKS_SUFFIX), key -> new LogPlank()).plank =
+                built.computeIfAbsent(withoutSuffix(id, PLANKS_SUFFIX), key -> new LogPlank()).plank =
                         new ItemStack(registeredItem, Config.SAWMILL_PRIMARY_OUTPUT_COUNT.get());
             }
         });
+        return Map.copyOf(built);
     }
 
     private static Identifier withoutSuffix(Identifier id, String suffix) {

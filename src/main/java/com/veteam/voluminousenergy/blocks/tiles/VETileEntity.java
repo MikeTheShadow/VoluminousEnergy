@@ -1,5 +1,6 @@
 package com.veteam.voluminousenergy.blocks.tiles;
 
+import com.veteam.voluminousenergy.blocks.blocks.VEBlocks;
 import com.veteam.voluminousenergy.blocks.blocks.machines.tanks.TankBlock;
 import com.veteam.voluminousenergy.blocks.tiles.inventory.VEItemStackHandler;
 import com.veteam.voluminousenergy.items.VEItems;
@@ -719,6 +720,15 @@ public abstract class VETileEntity extends BlockEntity implements MenuProvider {
     public void setSendsOutPower(boolean sendsOutPower) {
         this.sendsOutPower = sendsOutPower;
         this.setChanged();
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (this.level != null && this.level.isClientSide()
+                && this.getType() == VEBlocks.DIMENSIONAL_LASER.tile().get()) {
+            VEClientSide.stopLaserSounds(this.worldPosition);
+        }
     }
 
     public AbstractRecipeProcessor getRecipeProcessor() {

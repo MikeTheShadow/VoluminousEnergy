@@ -36,8 +36,11 @@ public class VEClientSide {
             return;
         }
         SoundManager manager = Minecraft.getInstance().getSoundManager();
+        LASER_SOUNDS.entrySet().removeIf(entry -> {
+            entry.getValue().removeIf(playing -> !manager.isActive(playing));
+            return entry.getValue().isEmpty();
+        });
         List<SoundInstance> sounds = LASER_SOUNDS.computeIfAbsent(BlockPos.containing(sound.getX(), sound.getY(), sound.getZ()), pos -> new ArrayList<>());
-        sounds.removeIf(playing -> !manager.isActive(playing));
         sounds.add(sound);
     }
 
@@ -49,6 +52,17 @@ public class VEClientSide {
         if (sounds != null) {
             sounds.forEach(Minecraft.getInstance().getSoundManager()::stop);
         }
+    }
+
+    /**
+     * Stops and forgets every tracked Dimensional Laser beam sound, for level unload and disconnect.
+     */
+    public static void clearLaserSounds() {
+        SoundManager manager = Minecraft.getInstance().getSoundManager();
+        for (List<SoundInstance> sounds : LASER_SOUNDS.values()) {
+            sounds.forEach(manager::stop);
+        }
+        LASER_SOUNDS.clear();
     }
 
 }

@@ -172,8 +172,11 @@ public class VERelationalTank {
     }
 
     public void readGuiProperties(CompoundTag nbt) {
-        setSideStatus(nbt.getBooleanOr(getNBTPrefix() + "_enabled", false));
-        int sideInt = nbt.getIntOr(getNBTPrefix() + "_direction", 0);
-        setSideDirection(IntToDirection.IntegerToDirection(sideInt));
+        if (nbt.contains(getNBTPrefix() + "_enabled")) {
+            setSideStatus(nbt.getBooleanOr(getNBTPrefix() + "_enabled", false));
+        }
+        if (nbt.contains(getNBTPrefix() + "_direction")) {
+            setSideDirection(Direction.from3DDataValue(nbt.getIntOr(getNBTPrefix() + "_direction", 0)));
+        }
     }
 }
