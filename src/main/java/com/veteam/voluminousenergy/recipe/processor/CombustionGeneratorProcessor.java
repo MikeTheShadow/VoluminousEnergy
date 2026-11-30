@@ -97,6 +97,9 @@ public class CombustionGeneratorProcessor extends BasicProcessor {
 
     @Override
     public boolean completeRecipe(VETileEntity tile) {
+        if (!processRecipe(tile)) {
+            return false;
+        }
         VEEnergyStorage storage = tile.getEnergy();
         storage.setProduction(0);
         return true;

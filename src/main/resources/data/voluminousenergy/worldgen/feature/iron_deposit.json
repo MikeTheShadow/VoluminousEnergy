@@ -59,7 +59,7 @@
                 "tag": "minecraft:height_specific_ore_replaceables"
               },
               {
-                "max_inclusive": 8,
+                "max_inclusive": -1,
                 "min_inclusive": -2032,
                 "predicate_type": "minecraft:height_match"
               }

@@ -63,6 +63,9 @@ public class CapabilityMap {
     }
 
     public void moveFluidSlotManagerPos(VERelationalTank tank, Direction direction) {
+        if (tank.isIgnoreDirection()) {
+            return;
+        }
         Direction oldDirection = tank.getSideDirection();
         fluidMap.get(oldDirection).removeRelationalTank(tank);
         tank.setSideDirection(direction);

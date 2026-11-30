@@ -56,9 +56,12 @@ public class GasFiredFurnaceProcessor extends BasicProcessor {
 
         // Gas processing
         if (fuelCounter <= 0) {
-            if (!fuel.is(Fluids.EMPTY)) {
+            if (!fuel.is(Fluids.EMPTY) && fuel.getAmount() >= 250) {
                 // Read before draining, which empties this stack when 250 mB or less is left.
                 int energyPerTick = CombustibleFluidsData.getEnergyPerTick(fuel);
+                if (energyPerTick <= 0) {
+                    return false;
+                }
                 tile.getRelationalTank(0).getTank().drain(250);
                 fuelCounter = 400 * energyPerTick / 4;
                 VEItemStackHandler inventory = tile.getInventory();
@@ -70,6 +73,7 @@ public class GasFiredFurnaceProcessor extends BasicProcessor {
                     multiplier = multiplier / 0.5F > 1 ? 1 : multiplier / 0.5F;
                     fuelCounter = (int) (fuelCounter * multiplier);
                 }
+                fuelCounter = Math.max(1, fuelCounter);
                 fuelLength = fuelCounter;
                 tile.setData(VEAttachments.FUEL_COUNTER_LENGTH, new CounterLength(fuelCounter, fuelLength));
                 tile.setLit(true);

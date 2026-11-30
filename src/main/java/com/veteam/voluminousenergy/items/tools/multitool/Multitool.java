@@ -210,14 +210,15 @@ public class Multitool extends VEItem {
         if (energy >= 1 || tank == null) {
             return;
         }
-        ResourceStack<FluidResource> drained = ResourceHandlerUtil.extractFirst(tank, fluid -> true, FUEL_PER_REFUEL, null);
+        ResourceStack<FluidResource> drained = ResourceHandlerUtil.extractFirst(
+                tank, fluid -> CombustibleFluidsData.getEnergyPerTick(fluid.toStack(1)) > 0, FUEL_PER_REFUEL, null);
         if (drained == null) {
             return;
         }
         FluidStack drainedFluid = drained.resource().toStack(drained.amount());
         int energyPerTick = CombustibleFluidsData.getEnergyPerTick(drainedFluid);
         int usages = Math.round(drainedFluid.getAmount() * ((energyPerTick * 20) / 1000f));
-        multitool.set(VEDataComponents.MULTI_TOOL_ENERGY, usages + energy);
+        multitool.set(VEDataComponents.MULTI_TOOL_ENERGY, Math.max(0, energy) + usages);
     }
 
     @Override

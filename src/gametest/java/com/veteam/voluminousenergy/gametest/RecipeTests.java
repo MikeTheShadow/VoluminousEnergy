@@ -16,16 +16,20 @@ import com.veteam.voluminousenergy.items.VEItems;
 import com.veteam.voluminousenergy.items.data.CombustibleFluidsData;
 import com.veteam.voluminousenergy.items.data.OxidizerFluidsData;
 import com.veteam.voluminousenergy.items.tools.multitool.VEMultitoolItems;
+import com.veteam.voluminousenergy.recipe.AqueoulizerRecipe;
+import com.veteam.voluminousenergy.recipe.CrusherRecipe;
 import com.veteam.voluminousenergy.recipe.DimensionalLaserRecipe;
 import com.veteam.voluminousenergy.recipe.DistillationRecipe;
 import com.veteam.voluminousenergy.recipe.HydroponicIncubatorRecipe;
 import com.veteam.voluminousenergy.recipe.IndustrialBlastingRecipe;
+import com.veteam.voluminousenergy.recipe.SawmillRecipe;
 import com.veteam.voluminousenergy.recipe.VERecipe;
 import com.veteam.voluminousenergy.recipe.VERecipes;
 import com.veteam.voluminousenergy.recipe.parser.BasicParser;
 import com.veteam.voluminousenergy.recipe.processor.BasicProcessor;
 import com.veteam.voluminousenergy.recipe.processor.CombustionGeneratorProcessor;
 import com.veteam.voluminousenergy.recipe.processor.GeneratorProcessor;
+import com.veteam.voluminousenergy.tools.Config;
 import com.veteam.voluminousenergy.tools.sidemanager.VESlotManager;
 import com.veteam.voluminousenergy.util.SlotType;
 import com.veteam.voluminousenergy.util.TankType;
@@ -38,10 +42,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
@@ -150,6 +156,8 @@ public class RecipeTests {
         tests.add(GameTestDefinition.of("recipe_combustion_fuel_codec_round_trip", 20, RecipeTests::combustionFuelCodecRoundTrip));
         tests.add(GameTestDefinition.of("recipe_stone_gear_crafts_from_cobblestone_and_stone", 20, RecipeTests::stoneGearCraftsFromCobblestoneAndStone));
         tests.add(GameTestDefinition.of("recipe_decoding_leaves_cache_unchanged", 20, RecipeTests::decodingLeavesCacheUnchanged));
+        tests.add(GameTestDefinition.of("recipe_network_sync_names_item", 20, RecipeTests::networkSyncNamesItem));
+        tests.add(GameTestDefinition.of("recipe_sawmill_and_parser_edge_cases", 20, RecipeTests::sawmillAndParserEdgeCases));
     }
 
     private static void recipe(List<GameTestDefinition> tests, String machine, Supplier<Block> block, Supplier<? extends RecipeType<?>> type,
@@ -761,6 +769,74 @@ public class RecipeTests {
         sendToClient(decoded.getSerializer(), decoded, registryAccess);
         helper.assertValueEqual(VERecipe.getCachedRecipes(DistillationRecipe.RECIPE_TYPE), cachedBefore, "cached distilling recipes after decoding one");
         GameTestLog.pass(helper, "recipe_decoding_leaves_cache_unchanged", "recipes=" + cachedBefore.size());
+    }
+
+    /**
+     * Recipes decoded through their network {@code streamCodec} preserve {@code registryIngredients}
+     * so {@link VERecipe#namesItem(int)} works on remote clients without throwing, and an empty
+     * recipe with null {@code registryIngredients} safely returns {@code false}.
+     */
+    private static void networkSyncNamesItem(GameTestHelper helper) {
+        RegistryAccess registryAccess = helper.getLevel().registryAccess();
+
+        VERecipe riceCrushing = (VERecipe) helper.getLevel().recipeAccess()
+                .byKey(ResourceKey.create(Registries.RECIPE, Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "crushing/organics/rice_grain")))
+                .orElseThrow().value();
+        VERecipe decodedRice = (VERecipe) sendToClient(riceCrushing.getSerializer(), riceCrushing, registryAccess);
+        helper.assertTrue(decodedRice.namesItem(0), "network-synced Rice Grain crushing recipe lost namesItem(0)");
+
+        VERecipe seedsCrushing = (VERecipe) helper.getLevel().recipeAccess()
+                .byKey(ResourceKey.create(Registries.RECIPE, Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "crushing/organics/seeds")))
+                .orElseThrow().value();
+        VERecipe decodedSeeds = (VERecipe) sendToClient(seedsCrushing.getSerializer(), seedsCrushing, registryAccess);
+        helper.assertFalse(decodedSeeds.namesItem(0), "network-synced seeds tag recipe reported namesItem(0) == true");
+
+        VERecipe aqueoulizing = VERecipe.getCachedRecipes(AqueoulizerRecipe.RECIPE_TYPE).getFirst();
+        VERecipe decodedAqueoulizing = (VERecipe) sendToClient(aqueoulizing.getSerializer(), aqueoulizing, registryAccess);
+        helper.assertValueEqual(decodedAqueoulizing.namesItem(0), aqueoulizing.namesItem(0), "network-synced Aqueoulizer namesItem(0)");
+
+        CrusherRecipe blank = new CrusherRecipe();
+        helper.assertFalse(blank.namesItem(0), "uninitialized recipe threw or returned true on namesItem(0)");
+        GameTestLog.pass(helper, "recipe_network_sync_names_item", "");
+    }
+
+    /**
+     * {@code SawmillParser.canCompleteRecipe} handles non-log inputs without NPE, {@code canInsertItem}
+     * rejects all slots when generic log sawing is disabled, and {@code BasicParser}/{@code RNGBasicParser}
+     * refuse to merge outputs onto renamed items.
+     */
+    private static void sawmillAndParserEdgeCases(GameTestHelper helper) {
+        VETileEntity sawmill = MachineKit.place(helper, MACHINE, VEBlocks.SAWMILL.block().get());
+        SawmillRecipe logRecipe = (SawmillRecipe) VERecipe.getCachedRecipes(SawmillRecipe.RECIPE_TYPE).stream()
+                .filter(recipe -> recipe instanceof SawmillRecipe sawmillRecipe && sawmillRecipe.isLogRecipe())
+                .findFirst().orElseThrow();
+        BasicParser sawmillParser = logRecipe.getParser();
+
+        sawmill.getInventory().setStack(0, new ItemStack(Items.COBBLESTONE));
+        helper.assertFalse(sawmillParser.canCompleteRecipe(sawmill), "SawmillParser.canCompleteRecipe accepted cobblestone");
+
+        boolean previous = Config.SAWMILL_ALLOW_NON_SAWMILL_RECIPE_LOGS_TO_BE_SAWED.get();
+        try {
+            Config.SAWMILL_ALLOW_NON_SAWMILL_RECIPE_LOGS_TO_BE_SAWED.set(false);
+            helper.assertFalse(sawmillParser.canInsertItem(0, new ItemStack(Items.BIRCH_LOG)), "disabled generic sawmill accepted log in slot 0");
+            helper.assertFalse(sawmillParser.canInsertItem(1, new ItemStack(Items.OAK_PLANKS)), "disabled generic sawmill fell through on slot 1");
+            helper.assertFalse(sawmillParser.canInsertItem(2, new ItemStack(VEItems.SAW_DUST.get())), "disabled generic sawmill fell through on slot 2");
+        } finally {
+            Config.SAWMILL_ALLOW_NON_SAWMILL_RECIPE_LOGS_TO_BE_SAWED.set(previous);
+        }
+
+        // BasicParser and RNGBasicParser must check DataComponents before merging into output slots.
+        VETileEntity crusher = MachineKit.place(helper, ELECTROLYZER, VEBlocks.CRUSHER.block().get());
+        VERecipe riceRecipe = (VERecipe) helper.getLevel().recipeAccess()
+                .byKey(ResourceKey.create(Registries.RECIPE, Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "crushing/organics/rice_grain")))
+                .orElseThrow().value();
+        crusher.getInventory().setStack(0, new ItemStack(VEItems.RICE_GRAIN.get()));
+        ItemStack renamedBiomass = new ItemStack(VEItems.SHREDDED_BIOMASS.get());
+        renamedBiomass.set(DataComponents.CUSTOM_NAME, Component.literal("Renamed"));
+        crusher.getInventory().setStack(1, renamedBiomass);
+        helper.assertFalse(riceRecipe.getParser().canCompleteRecipe(crusher),
+                "RNGBasicParser allowed merging into a renamed primary output stack");
+        GameTestLog.pass(helper, "recipe_sawmill_and_parser_edge_cases", "");
     }
 
     private static int menuSlotHolding(AbstractContainerMenu menu, ItemStack stack) {

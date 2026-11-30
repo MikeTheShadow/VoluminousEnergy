@@ -42,6 +42,7 @@ import net.neoforged.neoforge.transfer.resource.ResourceStack;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.reflect.Method;
 import java.util.List;
 
 /**
@@ -86,6 +87,8 @@ public class StorageTests {
         tests.add(GameTestDefinition.of("storage_fluid_empty_machine_refuses_wrong_fluid", 20, StorageTests::fluidEmptyMachineRefusesWrongFluid));
         tests.add(GameTestDefinition.of("storage_fluid_mixer_second_ingredient_first", 20, StorageTests::fluidMixerSecondIngredientFirst));
         tests.add(GameTestDefinition.of("storage_fluid_combustion_oxidizer_routing", 20, StorageTests::fluidCombustionOxidizerRouting));
+        tests.add(GameTestDefinition.of("storage_fluid_east_face_second_input_tank", 20, StorageTests::fluidEastFaceSecondInputTank));
+        tests.add(GameTestDefinition.of("storage_fluid_output_tank_refuses_fill", 20, StorageTests::fluidOutputTankRefusesFill));
     }
 
     /**
@@ -289,15 +292,19 @@ public class StorageTests {
     }
 
     /**
-     * T2.11: inserts in a transaction that is never committed leave the machine as it was.
+     * T2.11: inserts in a transaction that is never committed leave the machine as it was and do not
+     * dirty client sync.
      */
     private static void transactionAbort(GameTestHelper helper) {
         VETileEntity unit = MachineKit.place(helper, MACHINE, VEBlocks.DISTILLATION_UNIT.block().get());
+        enableTankSides(unit);
+        unit.tick();
         String before = MachineKit.describe(unit);
         try (Transaction transaction = Transaction.openRoot()) {
             insertEverything(helper, transaction);
         }
         helper.assertValueEqual(MachineKit.describe(unit), before, "machine after an aborted transaction");
+        helper.assertFalse(needsClientSync(unit), "aborted transaction dirtied client sync");
         GameTestLog.pass(helper, "storage_transaction_abort", "");
     }
 
@@ -679,7 +686,8 @@ public class StorageTests {
      */
     private static void fluidEmptyMachineRefusesWrongFluid(GameTestHelper helper) {
         String name = "storage_fluid_empty_machine_refuses_wrong_fluid";
-        MachineKit.place(helper, MACHINE, VEBlocks.DISTILLATION_UNIT.block().get());
+        VETileEntity unit = MachineKit.place(helper, MACHINE, VEBlocks.DISTILLATION_UNIT.block().get());
+        enableTankSides(unit);
         helper.runAfterDelay(2, () -> {
             ResourceHandler<FluidResource> fluids = MachineKit.capability(helper, Capabilities.Fluid.BLOCK, MACHINE, Direction.DOWN);
             int accepted = fill(fluids, Fluids.LAVA, 1000);
@@ -746,6 +754,61 @@ public class StorageTests {
             int drained = fluids.extract(tank, FluidResource.of(fluid), amount, transaction);
             transaction.commit();
             return drained;
+        }
+    }
+
+    /**
+     * Assigning a Fluid Mixer's second input tank (tank 1) to the East face alone exposes a single
+     * tank on that face (direction-local index 0) that fills and drains cleanly without indexing by
+     * global slot number.
+     */
+    private static void fluidEastFaceSecondInputTank(GameTestHelper helper) {
+        VETileEntity mixer = MachineKit.place(helper, MACHINE, VEBlocks.FLUID_MIXER.block().get());
+        // A North-facing machine maps its local West side to the world East face.
+        mixer.updateTankPacketFromGui(Direction.WEST.get3DDataValue(), 1);
+        mixer.updateTankPacketFromGui(true, mixer.getRelationalTank(1).getSlotNum());
+        helper.runAfterDelay(2, () -> {
+            ResourceHandler<FluidResource> east = MachineKit.capability(helper, Capabilities.Fluid.BLOCK, MACHINE, Direction.EAST);
+            helper.assertValueEqual(east.size(), 1, "tanks exposed on the East face");
+            int accepted = fill(east, VEFluids.NITROGEN_REG.get(), 1000);
+            helper.assertValueEqual(accepted, 1000, "nitrogen accepted into tank 1 via the East face");
+            helper.assertValueEqual(mixer.getFluidStackFromTank(1).getAmount(), 1000, "nitrogen stored in tank 1");
+            helper.assertTrue(mixer.getFluidStackFromTank(0).isEmpty(), "tank 0 stayed empty");
+
+            withInputExtraction(true, () -> {
+                int drained = drain(east, VEFluids.NITROGEN_REG.get(), 400);
+                helper.assertValueEqual(drained, 400, "nitrogen drained from tank 1 via East");
+            });
+            helper.assertValueEqual(mixer.getFluidStackFromTank(1).getAmount(), 600, "nitrogen remaining in tank 1");
+            GameTestLog.pass(helper, "storage_fluid_east_face_second_input_tank", "");
+        });
+    }
+
+    /**
+     * An enabled output tank exposed on its own face reports {@code isValid == false} and
+     * refuses piped fills without throwing.
+     */
+    private static void fluidOutputTankRefusesFill(GameTestHelper helper) {
+        VETileEntity unit = MachineKit.place(helper, MACHINE, VEBlocks.DISTILLATION_UNIT.block().get());
+        unit.updateTankPacketFromGui(Direction.WEST.get3DDataValue(), 1);
+        unit.updateTankPacketFromGui(true, unit.getRelationalTank(1).getSlotNum());
+        helper.runAfterDelay(2, () -> {
+            ResourceHandler<FluidResource> east = MachineKit.capability(helper, Capabilities.Fluid.BLOCK, MACHINE, Direction.EAST);
+            FluidResource naphtha = FluidResource.of(VEFluids.NAPHTHA_REG.get());
+            helper.assertFalse(east.isValid(0, naphtha), "output tank reported Naphtha as valid for fill");
+            helper.assertValueEqual(fill(east, VEFluids.NAPHTHA_REG.get(), 1000), 0, "Naphtha accepted into an output tank");
+            helper.assertTrue(unit.getFluidStackFromTank(1).isEmpty(), "output tank stayed empty");
+            GameTestLog.pass(helper, "storage_fluid_output_tank_refuses_fill", "");
+        });
+    }
+
+    private static boolean needsClientSync(VETileEntity tile) {
+        try {
+            Method method = VETileEntity.class.getDeclaredMethod("needsClientSync");
+            method.setAccessible(true);
+            return (boolean) method.invoke(tile);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
         }
     }
 

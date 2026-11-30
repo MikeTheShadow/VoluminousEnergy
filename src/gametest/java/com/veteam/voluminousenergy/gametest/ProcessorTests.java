@@ -17,37 +17,61 @@ import com.veteam.voluminousenergy.recipe.SawmillRecipe;
 import com.veteam.voluminousenergy.recipe.VERecipe;
 import com.veteam.voluminousenergy.recipe.parser.BasicParser;
 import com.veteam.voluminousenergy.recipe.parser.SawmillParser;
+import com.veteam.voluminousenergy.recipe.processor.BasicProcessor;
 import com.veteam.voluminousenergy.tools.Config;
 import com.veteam.voluminousenergy.items.tools.multitool.VEMultitoolItems;
+import com.veteam.voluminousenergy.persistence.ChunkFluid;
+import com.veteam.voluminousenergy.persistence.ChunkFluids;
+import com.veteam.voluminousenergy.persistence.SingleChunkFluid;
 import com.veteam.voluminousenergy.util.VEAttachments;
 import com.veteam.voluminousenergy.util.VECodecs;
+import com.veteam.voluminousenergy.util.VEDataComponents;
 import com.veteam.voluminousenergy.util.VEItemCapabilities;
 import com.veteam.voluminousenergy.util.records.BlastFurnaceData;
+import com.veteam.voluminousenergy.util.records.ChunkFluidData;
 import com.veteam.voluminousenergy.util.records.CounterLength;
 import com.veteam.voluminousenergy.util.records.FluidPumpData;
+import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.clock.WorldClock;
+import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
+import oshi.util.tuples.Pair;
 
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Machine processors: counters, lit state, and which inputs a machine accepts (specs
@@ -95,6 +119,15 @@ public class ProcessorTests {
         tests.add(GameTestDefinition.of("processor_sawmill_saws_stripped_logs", 20, ProcessorTests::sawmillSawsStrippedLogs));
         tests.add(GameTestDefinition.of("processor_recipe_metadata", 20, ProcessorTests::recipeMetadata));
         tests.add(GameTestDefinition.of("processor_item_recipe_beats_tag_recipe", 20, ProcessorTests::itemRecipeBeatsTagRecipe));
+        tests.add(GameTestDefinition.of("processor_pump_nether_flowing_reload_lit_and_default", 30, ProcessorTests::pumpNetherFlowingReloadLitAndDefault));
+        tests.add(GameTestDefinition.of("processor_solar_panel_end_and_thunderstorm", 20, ProcessorTests::solarPanelEndAndThunderstorm));
+        tests.add(GameTestDefinition.of("processor_idle_tiles_no_client_sync", 20, ProcessorTests::idleTilesNoClientSync));
+        tests.add(GameTestDefinition.of("processor_combustion_fixed_time_one_and_invalid_oxidizer", 20, ProcessorTests::combustionFixedTimeOneAndInvalidOxidizer));
+        tests.add(GameTestDefinition.of("processor_gas_furnace_partial_and_zero_energy_fuel", 20, ProcessorTests::gasFurnacePartialAndZeroEnergyFuel));
+        tests.add(GameTestDefinition.of("processor_h27_proportional_multipliers", 40, ProcessorTests::h27ProportionalMultipliers));
+        tests.add(GameTestDefinition.of("processor_basic_final_tick_guards_and_stalled_lit", 20, ProcessorTests::basicFinalTickGuardsAndStalledLit));
+        tests.add(GameTestDefinition.of("processor_battery_box_fe_simulation", 20, ProcessorTests::batteryBoxFeSimulation));
+        tests.add(GameTestDefinition.of("processor_dimensional_laser_rfid_removal", 30, ProcessorTests::dimensionalLaserRfidRemoval));
     }
 
     /**
@@ -151,6 +184,12 @@ public class ProcessorTests {
      * one burn's worth of each, produces the rated FE/t, and lights up.
      */
     private static void combustionBurnsOnFirstTick(GameTestHelper helper) {
+        // Reload oxidizer data after injecting a stale entry to confirm reload clears removed entries
+        // and rebuilds the oxidizer lookup before the first Combustion Generator burn.
+        OxidizerFluidsData.updateFromPacket(new HashMap<>(Map.of(Fluids.WATER, new OxidizerFluidsData.OxidizerProperties(2.0F, 100))));
+        OxidizerFluidsData.loadData(helper.getLevel().getServer().getResourceManager());
+        helper.assertFalse(OxidizerFluidsData.isOxidizer(new FluidStack(Fluids.WATER, 1000)), "stale oxidizer survived reload");
+
         VETileEntity generator = fueledGenerator(helper, MACHINE);
         FluidStack oxygen = new FluidStack(VEFluids.OXYGEN_REG.get(), 1000);
         int expected = (int) (CombustibleFluidsData.getEnergyPerTick(new FluidStack(VEFluids.DIESEL_REG.get(), 1000))
@@ -187,8 +226,8 @@ public class ProcessorTests {
     }
 
     /**
-     * A Combustion Generator loaded from a save in the middle of a burn accepts fuel and oxidizer
-     * buckets before its processor runs again.
+     * A Combustion Generator loaded from a save in the middle of a burn populates potential recipes
+     * when it resumes ticking and accepts fuel and oxidizer buckets.
      */
     private static void combustionTakesBucketsAfterReload(GameTestHelper helper) {
         VETileEntity burning = fueledGenerator(helper, MACHINE);
@@ -198,12 +237,16 @@ public class ProcessorTests {
             VETileEntity reloaded = MachineKit.place(helper, SECOND_MACHINE, VEBlocks.COMBUSTION_GENERATOR.block().get());
             reloaded.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
 
-            helper.assertTrue(reloaded.getData(VEAttachments.COUNTER_LENGTH).counter() > 0, "the reloaded generator is not mid-burn");
-            helper.assertTrue(reloaded.getInventory().isValid(GENERATOR_FUEL_BUCKET_SLOT, ItemResource.of(new ItemStack(VEFluids.DIESEL_BUCKET_REG.get()))),
-                    "the reloaded generator refuses a Diesel Bucket");
-            helper.assertTrue(reloaded.getInventory().isValid(GENERATOR_OXIDIZER_BUCKET_SLOT, ItemResource.of(new ItemStack(VEFluids.OXYGEN_BUCKET_REG.get()))),
-                    "the reloaded generator refuses an Oxygen Bucket");
-            GameTestLog.pass(helper, "processor_combustion_takes_buckets_after_reload", "");
+            helper.runAfterDelay(2, () -> {
+                helper.assertTrue(reloaded.getData(VEAttachments.COUNTER_LENGTH).counter() > 0, "the reloaded generator is not mid-burn");
+                BasicProcessor processor = (BasicProcessor) reloaded.getRecipeProcessor();
+                helper.assertFalse(processor.getPotentialRecipes().isEmpty(), "reloaded Combustion Generator has empty potentialRecipes after ticking");
+                helper.assertTrue(reloaded.getInventory().isValid(GENERATOR_FUEL_BUCKET_SLOT, ItemResource.of(new ItemStack(VEFluids.DIESEL_BUCKET_REG.get()))),
+                        "the reloaded generator refuses a Diesel Bucket");
+                helper.assertTrue(reloaded.getInventory().isValid(GENERATOR_OXIDIZER_BUCKET_SLOT, ItemResource.of(new ItemStack(VEFluids.OXYGEN_BUCKET_REG.get()))),
+                        "the reloaded generator refuses an Oxygen Bucket");
+                GameTestLog.pass(helper, "processor_combustion_takes_buckets_after_reload", "");
+            });
         });
     }
 
@@ -258,8 +301,8 @@ public class ProcessorTests {
     }
 
     /**
-     * A Stirling Generator loaded from a save in the middle of a burn accepts Coal before its
-     * processor runs again.
+     * A Stirling Generator loaded from a save in the middle of a burn populates potential recipes
+     * when it resumes ticking and accepts Coal.
      */
     private static void stirlingTakesFuelAfterReload(GameTestHelper helper) {
         VETileEntity burning = MachineKit.place(helper, MACHINE, VEBlocks.STIRLING_GENERATOR.block().get());
@@ -270,9 +313,13 @@ public class ProcessorTests {
             VETileEntity reloaded = MachineKit.place(helper, SECOND_MACHINE, VEBlocks.STIRLING_GENERATOR.block().get());
             reloaded.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
 
-            helper.assertTrue(reloaded.getData(VEAttachments.COUNTER_LENGTH).counter() > 0, "the reloaded generator is not mid-burn");
-            helper.assertTrue(reloaded.getInventory().isValid(0, ItemResource.of(new ItemStack(Items.COAL))), "the reloaded generator refuses Coal");
-            GameTestLog.pass(helper, "processor_stirling_takes_fuel_after_reload", "");
+            helper.runAfterDelay(2, () -> {
+                helper.assertTrue(reloaded.getData(VEAttachments.COUNTER_LENGTH).counter() > 0, "the reloaded generator is not mid-burn");
+                BasicProcessor processor = (BasicProcessor) reloaded.getRecipeProcessor();
+                helper.assertFalse(processor.getPotentialRecipes().isEmpty(), "reloaded Stirling Generator has empty potentialRecipes after ticking");
+                helper.assertTrue(reloaded.getInventory().isValid(0, ItemResource.of(new ItemStack(Items.COAL))), "the reloaded generator refuses Coal");
+                GameTestLog.pass(helper, "processor_stirling_takes_fuel_after_reload", "");
+            });
         });
     }
 
@@ -304,15 +351,29 @@ public class ProcessorTests {
     }
 
     /**
-     * An Electric Furnace takes 200 ticks for Raw Iron, twice its 100-tick blasting recipe, the same as
-     * a vanilla furnace.
+     * Both the Electric Furnace and Gas Fired Furnace use a blasting recipe's cooking time directly
+     * with no extra +2 overshoot: 200 ticks for Raw Iron (200-tick vanilla blasting on 26.3) and
+     * 75 ticks for Coarse Dirt (75-tick gametest blasting).
      */
     private static void furnaceBlastsOresAtVanillaSpeed(GameTestHelper helper) {
-        VETileEntity furnace = poweredElectricFurnace(helper, Items.RAW_IRON);
+        VETileEntity electricIron = poweredElectricFurnace(helper, Items.RAW_IRON);
+        VETileEntity electricFast = MachineKit.place(helper, SECOND_MACHINE, VEBlocks.ELECTRIC_FURNACE.block().get());
+        electricFast.getEnergy().set(electricFast.getEnergy().getCapacity());
+        electricFast.getInventory().setStack(ELECTRIC_FURNACE_INPUT_SLOT, new ItemStack(Items.COARSE_DIRT));
+
+        VETileEntity gasIron = MachineKit.place(helper, new BlockPos(4, 1, 0), VEBlocks.GAS_FIRED_FURNACE.block().get());
+        MachineKit.setTank(gasIron, 0, new FluidStack(VEFluids.DIESEL_REG.get(), 1000));
+        gasIron.getInventory().setStack(GAS_FURNACE_INPUT_SLOT, new ItemStack(Items.RAW_IRON));
+
+        VETileEntity gasFast = MachineKit.place(helper, new BlockPos(4, 1, 4), VEBlocks.GAS_FIRED_FURNACE.block().get());
+        MachineKit.setTank(gasFast, 0, new FluidStack(VEFluids.DIESEL_REG.get(), 1000));
+        gasFast.getInventory().setStack(GAS_FURNACE_INPUT_SLOT, new ItemStack(Items.COARSE_DIRT));
 
         helper.runAfterDelay(2, () -> {
-            int length = furnace.getData(VEAttachments.COUNTER_LENGTH).length();
-            helper.assertTrue(length >= 200 && length <= 202, "the cycle for Raw Iron is " + length + " ticks, not about 200");
+            helper.assertValueEqual(electricIron.getData(VEAttachments.COUNTER_LENGTH).length(), 200, "Electric Furnace cycle for Raw Iron");
+            helper.assertValueEqual(electricFast.getData(VEAttachments.COUNTER_LENGTH).length(), 75, "Electric Furnace cycle for 75-tick blasting");
+            helper.assertValueEqual(gasIron.getData(VEAttachments.COUNTER_LENGTH).length(), 200, "Gas Fired Furnace cycle for Raw Iron");
+            helper.assertValueEqual(gasFast.getData(VEAttachments.COUNTER_LENGTH).length(), 75, "Gas Fired Furnace cycle for 75-tick blasting");
             GameTestLog.pass(helper, "processor_furnace_blasts_ores_at_vanilla_speed", "");
         });
     }
@@ -491,17 +552,26 @@ public class ProcessorTests {
     }
 
     /**
-     * An Oak Log, which the gametest data gives its own Sawmill recipe, runs that recipe instead of
-     * leaving the Sawmill with two candidates.
+     * An Oak Log, which the gametest data gives its own Sawmill recipe, runs that recipe through
+     * real machine ticking instead of leaving the Sawmill with two candidates.
      */
     private static void sawmillExplicitLogRecipeWins(GameTestHelper helper) {
         VETileEntity sawmill = MachineKit.place(helper, MACHINE, VEBlocks.SAWMILL.block().get());
+        sawmill.getEnergy().set(sawmill.getEnergy().getCapacity());
         sawmill.getInventory().setStack(0, new ItemStack(Items.OAK_LOG));
 
         List<VERecipe> candidates = VERecipe.getPotentialRecipes(sawmill);
         helper.assertValueEqual(candidates.size(), 1, "Sawmill recipes matching an Oak Log");
-        helper.assertFalse(((SawmillRecipe) candidates.getFirst()).isLogRecipe(), "generic sawing won over the Oak Log's own recipe");
-        GameTestLog.pass(helper, "processor_sawmill_explicit_log_recipe_wins", "");
+        SawmillRecipe explicit = (SawmillRecipe) candidates.getFirst();
+        helper.assertFalse(explicit.isLogRecipe(), "generic sawing won over the Oak Log's own recipe");
+
+        finishCurrentCycle(helper, sawmill);
+        helper.runAfterDelay(6, () -> {
+            helper.assertTrue(sawmill.getInventory().getStack(0).isEmpty(), "Oak Log was not consumed by ticking");
+            helper.assertTrue(sawmill.getInventory().getStack(1).is(explicit.getResult(0).getItem()),
+                    "explicit Oak Log recipe produced " + sawmill.getInventory().getStack(1));
+            GameTestLog.pass(helper, "processor_sawmill_explicit_log_recipe_wins", "");
+        });
     }
 
     /**
@@ -521,26 +591,31 @@ public class ProcessorTests {
     }
 
     /**
-     * A Stripped Birch Log saws into Birch Planks, the same as a Birch Log.
+     * A Stripped Birch Log saws into Birch Planks, Sawdust, and Tree Sap through real machine
+     * ticking, the same as a Birch Log.
      */
     private static void sawmillSawsStrippedLogs(GameTestHelper helper) {
         VETileEntity sawmill = MachineKit.place(helper, MACHINE, VEBlocks.SAWMILL.block().get());
+        sawmill.getEnergy().set(sawmill.getEnergy().getCapacity());
         sawmill.getInventory().setStack(0, new ItemStack(Items.STRIPPED_BIRCH_LOG));
 
         List<VERecipe> candidates = VERecipe.getPotentialRecipes(sawmill);
         helper.assertValueEqual(candidates.size(), 1, "Sawmill recipes matching a Stripped Birch Log");
-        BasicParser parser = candidates.getFirst().getParser();
-        helper.assertTrue(parser.isCompleteRecipe(sawmill), "a Stripped Birch Log does not complete generic sawing");
-        helper.assertTrue(parser.canCompleteRecipe(sawmill), "the Sawmill cannot take the planks of a Stripped Birch Log");
-        parser.completeRecipe(sawmill);
-        helper.assertTrue(sawmill.getInventory().getStack(0).isEmpty(), "the Stripped Birch Log was not used up");
-        helper.assertTrue(sawmill.getInventory().getStack(1).is(Items.BIRCH_PLANKS), "a Stripped Birch Log sawed into " + sawmill.getInventory().getStack(1));
-        GameTestLog.pass(helper, "processor_sawmill_saws_stripped_logs", "");
+
+        finishCurrentCycle(helper, sawmill);
+        helper.runAfterDelay(6, () -> {
+            helper.assertTrue(sawmill.getInventory().getStack(0).isEmpty(), "the Stripped Birch Log was not used up");
+            helper.assertTrue(sawmill.getInventory().getStack(1).is(Items.BIRCH_PLANKS), "a Stripped Birch Log sawed into " + sawmill.getInventory().getStack(1));
+            helper.assertFalse(sawmill.getInventory().getStack(2).isEmpty(), "the Sawmill produced no secondary Sawdust");
+            helper.assertFalse(sawmill.getFluidStackFromTank(0).isEmpty(), "the Sawmill produced no fluid output");
+            GameTestLog.pass(helper, "processor_sawmill_saws_stripped_logs", "");
+        });
     }
 
     /**
-     * Stirling recipes encode their energy per tick, experience recipes keep their bounds when set
-     * again, and Implosion Compressor recipes show the Implosion Compressor as their toast icon.
+     * Stirling recipes encode their energy per tick, experience recipes keep their bounds across
+     * network stream-codec serialization, and Implosion Compressor recipes show the Implosion
+     * Compressor as their toast icon.
      */
     private static void recipeMetadata(GameTestHelper helper) {
         StirlingGeneratorRecipe stirling = (StirlingGeneratorRecipe) VERecipe.getCachedRecipes(StirlingGeneratorRecipe.RECIPE_TYPE).getFirst();
@@ -553,8 +628,11 @@ public class ProcessorTests {
         int maxExp = crushing.getMaxExp();
         try {
             crushing.setExperience(3, 7);
-            helper.assertValueEqual(crushing.getMinExp(), 3, "minimum experience after setting it");
-            helper.assertValueEqual(crushing.getMaxExp(), 7, "maximum experience after setting it");
+            RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+            CrusherRecipe.SERIALIZER.streamCodec().encode(buf, crushing);
+            CrusherRecipe decoded = CrusherRecipe.SERIALIZER.streamCodec().decode(buf);
+            helper.assertValueEqual(decoded.getMinExp(), 3, "decoded minimum experience");
+            helper.assertValueEqual(decoded.getMaxExp(), 7, "decoded maximum experience");
         } finally {
             crushing.setExperience(minExp, maxExp);
         }
@@ -627,5 +705,445 @@ public class ProcessorTests {
         helper.assertTrue(crusher.getInventory().isValid(CRUSHER_INPUT_SLOT, ItemResource.of(new ItemStack(Items.END_STONE_BRICKS))), "the new Crusher refuses End Stone Bricks");
         helper.assertFalse(crusher.getInventory().isValid(CRUSHER_INPUT_SLOT, ItemResource.of(new ItemStack(Items.DIAMOND))), "the new Crusher accepts a diamond");
         GameTestLog.pass(helper, "processor_input_valid_before_first_tick", "");
+    }
+
+    /**
+     * Pump works at positive Nether heights, ignores flowing fluids and waterlogged chests directly
+     * beneath it, restores its saved scan cursor on reload, clears {@code LIT} when unpowered, and
+     * serializes its default attachment cleanly.
+     */
+    private static void pumpNetherFlowingReloadLitAndDefault(GameTestHelper helper) {
+        // Waterlogged chest directly below Pump must not initialize the Pump.
+        helper.setBlock(MACHINE.below(), Blocks.CHEST.defaultBlockState().setValue(ChestBlock.WATERLOGGED, true));
+        VETileEntity chestPump = MachineKit.place(helper, MACHINE, VEBlocks.PUMP.block().get());
+        chestPump.getEnergy().set(chestPump.getEnergy().getCapacity());
+        chestPump.tick();
+        helper.assertTrue(chestPump.getExistingData(VEAttachments.FLUID_PUMP).isEmpty(),
+                "Pump initialized on a waterlogged chest beneath it");
+
+        // Default FLUID_PUMP attachment must encode and decode cleanly.
+        FluidPumpData defaultPump = chestPump.getData(VEAttachments.FLUID_PUMP);
+        FluidPumpData roundTripped = VECodecs.FLUID_PUMP_DATA_CODEC.parse(JsonOps.INSTANCE,
+                VECodecs.FLUID_PUMP_DATA_CODEC.encodeStart(JsonOps.INSTANCE, defaultPump).getOrThrow()).getOrThrow();
+        helper.assertValueEqual(roundTripped, defaultPump, "default FluidPumpData round-trip");
+        chestPump.removeData(VEAttachments.FLUID_PUMP);
+
+        // Flowing water directly below Pump must not initialize the Pump.
+        helper.setBlock(MACHINE.below(), Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 4));
+        chestPump.tick();
+        helper.assertTrue(chestPump.getExistingData(VEAttachments.FLUID_PUMP).isEmpty(),
+                "Pump initialized on flowing water beneath it");
+
+        // Unpowered Pump clears LIT.
+        helper.setBlock(MACHINE.below(), Blocks.WATER);
+        chestPump.getEnergy().set(0);
+        chestPump.tick();
+        helper.assertFalse(isLit(helper, MACHINE), "unpowered Pump stayed lit");
+
+        // Positive Y (simulating Nether Y = 32) pumps lava source and restores saved cursor on reload.
+        ServerLevel level = helper.getLevel();
+        BlockPos highPos = helper.absolutePos(new BlockPos(2, 32, 2));
+        BlockPos lavaSource = highPos.below();
+        BlockPos flowingLava = highPos.offset(1, -1, 0);
+        BlockPos reloadTarget = highPos.offset(2, -1, 0);
+        try {
+            level.setBlock(lavaSource, Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
+            level.setBlock(flowingLava, Blocks.LAVA.defaultBlockState().setValue(LiquidBlock.LEVEL, 4), Block.UPDATE_CLIENTS);
+            level.setBlock(reloadTarget, Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
+            level.setBlock(highPos, VEBlocks.PUMP.block().get().defaultBlockState(), Block.UPDATE_ALL);
+            VETileEntity highPump = (VETileEntity) level.getBlockEntity(highPos);
+            highPump.getEnergy().set(highPump.getEnergy().getCapacity());
+            highPump.tick();
+            helper.assertTrue(highPump.getExistingData(VEAttachments.FLUID_PUMP).isPresent(), "Pump failed to start at Y = 32");
+
+            // Reload with saved cursor right next to reloadTarget (lX=1, lY=-1, lZ=0 -> next step scans (2, -1, 0)).
+            highPump.setData(VEAttachments.FLUID_PUMP, new FluidPumpData(1, -1, 0, Fluids.LAVA));
+            CompoundTag saved = highPump.saveWithoutMetadata(level.registryAccess());
+            level.setBlock(highPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(highPos, VEBlocks.PUMP.block().get().defaultBlockState(), Block.UPDATE_ALL);
+            VETileEntity reloaded = (VETileEntity) level.getBlockEntity(highPos);
+            reloaded.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+            reloaded.getEnergy().set(reloaded.getEnergy().getCapacity());
+            reloaded.tick();
+            helper.assertTrue(level.getBlockState(reloadTarget).isAir(),
+                    "reloaded Pump did not resume from saved cursor to pump (2,-1,0)");
+            helper.assertValueEqual(reloaded.getFluidStackFromTank(0).getAmount(), 1000, "lava pumped after reload");
+            helper.assertTrue(level.getBlockState(flowingLava).is(Blocks.LAVA), "Pump removed flowing lava");
+        } finally {
+            for (BlockPos p : List.of(highPos, lavaSource, flowingLava, reloadTarget)) {
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+        GameTestLog.pass(helper, "processor_pump_nether_flowing_reload_lit_and_default", "");
+    }
+
+    /**
+     * Solar Panels generate 0 FE in The End (no skylight) and 20% of clear noon output during an
+     * Overworld thunderstorm.
+     */
+    private static void solarPanelEndAndThunderstorm(GameTestHelper helper) {
+        ServerLevel overworld = helper.getLevel();
+        ServerLevel end = overworld.getServer().getLevel(Level.END);
+        helper.assertTrue(end != null, "End dimension not loaded");
+
+        BlockPos endPos = new BlockPos(0, 120, 0);
+        try {
+            end.setBlock(endPos, VEBlocks.SOLAR_PANEL.block().get().defaultBlockState(), Block.UPDATE_ALL);
+            VETileEntity endPanel = (VETileEntity) end.getBlockEntity(endPos);
+            endPanel.tick();
+            helper.assertValueEqual(endPanel.getEnergy().getProduction(), 0, "End Solar Panel production");
+            helper.assertValueEqual(endPanel.getEnergy().getAmountAsInt(), 0, "End Solar Panel stored energy");
+        } finally {
+            end.setBlock(endPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+
+        BlockPos skyPos = helper.absolutePos(new BlockPos(2, 120, 2));
+        Holder<WorldClock> overworldClock = overworld.registryAccess().lookupOrThrow(Registries.WORLD_CLOCK).getOrThrow(WorldClocks.OVERWORLD);
+        long prevTime = overworld.clockManager().getInstance(overworldClock).totalTicks();
+        boolean prevRaining = overworld.getWeatherData().isRaining();
+        boolean prevThundering = overworld.getWeatherData().isThundering();
+        float prevRainLevel = overworld.getRainLevel(1.0F);
+        float prevThunderLevel = overworld.getThunderLevel(1.0F);
+        try {
+            overworld.setBlock(skyPos, VEBlocks.SOLAR_PANEL.block().get().defaultBlockState(), Block.UPDATE_ALL);
+            VETileEntity panel = (VETileEntity) overworld.getBlockEntity(skyPos);
+            overworld.clockManager().setTotalTicks(overworldClock, 6000L);
+            overworld.getWeatherData().setRaining(false);
+            overworld.getWeatherData().setThundering(false);
+            overworld.setRainLevel(0.0F);
+            overworld.setThunderLevel(0.0F);
+            panel.tick();
+            int clearProduction = panel.getEnergy().getProduction();
+            helper.assertTrue(clearProduction > 0, "Solar Panel produced 0 FE at clear noon");
+
+            overworld.getWeatherData().setRaining(true);
+            overworld.getWeatherData().setThundering(true);
+            overworld.setRainLevel(1.0F);
+            overworld.setThunderLevel(1.0F);
+            panel.tick();
+            int thunderProduction = panel.getEnergy().getProduction();
+            helper.assertValueEqual(thunderProduction, (int) (clearProduction * 0.2F),
+                    "Solar Panel thunderstorm production (20% of " + clearProduction + ")");
+        } finally {
+            overworld.setBlock(skyPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            overworld.clockManager().setTotalTicks(overworldClock, prevTime);
+            overworld.getWeatherData().setRaining(prevRaining);
+            overworld.getWeatherData().setThundering(prevThundering);
+            overworld.setRainLevel(prevRainLevel);
+            overworld.setThunderLevel(prevThunderLevel);
+        }
+        GameTestLog.pass(helper, "processor_solar_panel_end_and_thunderstorm", "");
+    }
+
+    /**
+     * Idle full Solar Panel, unchipped Dimensional Laser, and stalled Battery Box do not set
+     * {@code needsClientSync()} on subsequent idle ticks.
+     */
+    private static void idleTilesNoClientSync(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        // Full Solar Panel under clear noon sky
+        BlockPos solarPos = helper.absolutePos(new BlockPos(2, 120, 2));
+        Holder<WorldClock> overworldClock = level.registryAccess().lookupOrThrow(Registries.WORLD_CLOCK).getOrThrow(WorldClocks.OVERWORLD);
+        long prevTime = level.clockManager().getInstance(overworldClock).totalTicks();
+        try {
+            level.clockManager().setTotalTicks(overworldClock, 6000L);
+            level.setBlock(solarPos, VEBlocks.SOLAR_PANEL.block().get().defaultBlockState(), Block.UPDATE_ALL);
+            VETileEntity solar = (VETileEntity) level.getBlockEntity(solarPos);
+            solar.getEnergy().set(solar.getEnergy().getCapacity());
+            solar.tick();
+            solar.getRecipeProcessor().tick(solar);
+            helper.assertFalse(needsClientSync(solar), "idle full Solar Panel dirtied client sync");
+        } finally {
+            level.setBlock(solarPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            level.clockManager().setTotalTicks(overworldClock, prevTime);
+        }
+
+        // Complete Dimensional Laser without an RFID chip
+        BlockPos laserRel = new BlockPos(2, 4, 2);
+        for (int dy = 1; dy <= 3; dy++) {
+            helper.setBlock(laserRel.below(dy), VEBlocks.SOLARIUM_MACHINE_CASING_BLOCK.get());
+        }
+        VETileEntity laser = MachineKit.place(helper, laserRel, VEBlocks.DIMENSIONAL_LASER.block().get());
+        laser.setData(VEAttachments.BUILD_TICK, 1000);
+        laser.getEnergy().set(laser.getEnergy().getCapacity());
+        laser.tick();
+        laser.getRecipeProcessor().tick(laser);
+        helper.assertFalse(needsClientSync(laser), "idle unchipped Dimensional Laser dirtied client sync");
+
+        // Battery Box holding a full battery with output slot occupied
+        VETileEntity box = MachineKit.place(helper, SECOND_MACHINE, VEBlocks.BATTERY_BOX.block().get());
+        box.getEnergy().set(box.getEnergy().getCapacity());
+        ItemStack fullBattery = new ItemStack(VEItems.MERCURY_BATTERY.get());
+        EnergyHandler fullCap = VEItemCapabilities.getEnergyHandler(fullBattery);
+        fillEnergyItem(fullCap, fullCap.getCapacityAsInt());
+        box.getInventory().setStack(0, fullBattery);
+        box.getInventory().setStack(1, new ItemStack(VEItems.MERCURY_BATTERY.get()));
+        box.tick();
+        box.getRecipeProcessor().tick(box);
+        helper.assertFalse(needsClientSync(box), "idle Battery Box dirtied client sync");
+        GameTestLog.pass(helper, "processor_idle_tiles_no_client_sync", "");
+    }
+
+    private static void fillEnergyItem(EnergyHandler handler, int target) {
+        while (handler.getAmountAsInt() < target) {
+            try (Transaction transaction = Transaction.openRoot()) {
+                int added = handler.insert(target - handler.getAmountAsInt(), transaction);
+                if (added <= 0) {
+                    break;
+                }
+                transaction.commit();
+            }
+        }
+    }
+
+    private static boolean needsClientSync(VETileEntity tile) {
+        try {
+            Method method = VETileEntity.class.getDeclaredMethod("needsClientSync");
+            method.setAccessible(true);
+            return (boolean) method.invoke(tile);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Combustion Generator with {@code Fixed Process Time = 1} produces energy rather than voiding
+     * fuel for 0 FE, and rejects oxidizers with non-positive amount or multiplier.
+     */
+    private static void combustionFixedTimeOneAndInvalidOxidizer(GameTestHelper helper) {
+        VETileEntity generator = fueledGenerator(helper, MACHINE);
+        withConfig(Config.COMBUSTION_GENERATOR_BALANCED_MODE, false, () ->
+                withConfig(Config.COMBUSTION_GENERATOR_FIXED_TICK_TIME, 1, () -> {
+                    generator.tick();
+                    helper.assertTrue(generator.getEnergy().getAmountAsInt() > 0,
+                            "Combustion Generator with Fixed Process Time = 1 generated 0 FE");
+                    helper.assertValueEqual(generator.getEnergy().getProduction(), 0,
+                            "production not cleared after 1-tick burn");
+                }));
+
+        // Invalid oxidizer (<= 0 multiplier or amount) must not start a burn or drain tanks.
+        try {
+            OxidizerFluidsData.updateFromPacket(new HashMap<>(Map.of(
+                    VEFluids.OXYGEN_REG.get(), new OxidizerFluidsData.OxidizerProperties(0.0F, 125))));
+            VETileEntity zeroMultGen = fueledGenerator(helper, SECOND_MACHINE);
+            zeroMultGen.tick();
+            helper.assertValueEqual(zeroMultGen.getFluidStackFromTank(0).getAmount(), 1000, "zero-multiplier oxidizer drained fuel");
+            helper.assertValueEqual(zeroMultGen.getFluidStackFromTank(1).getAmount(), 1000, "zero-multiplier oxidizer drained oxidizer");
+
+            OxidizerFluidsData.updateFromPacket(new HashMap<>(Map.of(
+                    VEFluids.OXYGEN_REG.get(), new OxidizerFluidsData.OxidizerProperties(2.0F, 0))));
+            zeroMultGen.tick();
+            helper.assertValueEqual(zeroMultGen.getFluidStackFromTank(0).getAmount(), 1000, "zero-amount oxidizer drained fuel");
+        } finally {
+            OxidizerFluidsData.loadData(helper.getLevel().getServer().getResourceManager());
+        }
+        GameTestLog.pass(helper, "processor_combustion_fixed_time_one_and_invalid_oxidizer", "");
+    }
+
+    /**
+     * Gas Fired Furnace refuses to drain less than 250 mB of fuel or any non-combustible 0-energy
+     * fluid.
+     */
+    private static void gasFurnacePartialAndZeroEnergyFuel(GameTestHelper helper) {
+        VETileEntity partial = MachineKit.place(helper, MACHINE, VEBlocks.GAS_FIRED_FURNACE.block().get());
+        MachineKit.setTank(partial, 0, new FluidStack(VEFluids.DIESEL_REG.get(), 100));
+        partial.getInventory().setStack(GAS_FURNACE_INPUT_SLOT, new ItemStack(Items.RAW_IRON));
+
+        VETileEntity nonFuel = MachineKit.place(helper, SECOND_MACHINE, VEBlocks.GAS_FIRED_FURNACE.block().get());
+        MachineKit.setTank(nonFuel, 0, new FluidStack(Fluids.WATER, 1000));
+        nonFuel.getInventory().setStack(GAS_FURNACE_INPUT_SLOT, new ItemStack(Items.RAW_IRON));
+
+        helper.runAfterDelay(4, () -> {
+            helper.assertValueEqual(partial.getFluidStackFromTank(0).getAmount(), 100, "partial 100 mB Diesel was drained");
+            helper.assertValueEqual(partial.getData(VEAttachments.FUEL_COUNTER_LENGTH).counter(), 0, "partial fuel granted burn ticks");
+            helper.assertValueEqual(nonFuel.getFluidStackFromTank(0).getAmount(), 1000, "Water was drained as fuel");
+            helper.assertValueEqual(nonFuel.getData(VEAttachments.FUEL_COUNTER_LENGTH).counter(), 0, "Water granted burn ticks");
+            GameTestLog.pass(helper, "processor_gas_furnace_partial_and_zero_energy_fuel", "");
+        });
+    }
+
+    /**
+     * H27 proportional Quartz Multiplier ratios ({@code 0.775}, {@code 0.55}, {@code 0.325},
+     * {@code 0.025}) and Mythic Mysterious Multipliers clamp to at least 1 tick across short-cycle
+     * machines (Air Compressor, Dimensional Laser) and furnaces, and mid-craft upgrade insertion
+     * never resets furnace progress.
+     */
+    private static void h27ProportionalMultipliers(GameTestHelper helper) {
+        ItemStack mythic = new ItemStack(VEItems.MYSTERIOUS_MULTIPLIER.get());
+        mythic.set(VEDataComponents.MULTIPLIER_DATA, 0.005F);
+
+        // Air Compressor (20-tick base): 1..4 Quartz -> 16, 11, 7, 1; Mythic -> 1.
+        VETileEntity compressor = MachineKit.place(helper, MACHINE, VEBlocks.AIR_COMPRESSOR.block().get());
+        int compUpgradeSlot = VEContainers.AIR_COMPRESSOR_FACTORY.upgradeSlotId();
+        int[] expected20 = {16, 11, 7, 1};
+        for (int count = 1; count <= 4; count++) {
+            compressor.getInventory().setStack(compUpgradeSlot, new ItemStack(VEItems.QUARTZ_MULTIPLIER.get(), count));
+            compressor.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(0, 0));
+            int len = BasicProcessor.updateCounter(20, compressor);
+            helper.assertValueEqual(len, expected20[count - 1], "Air Compressor length with " + count + " Quartz Multipliers");
+        }
+        compressor.getInventory().setStack(compUpgradeSlot, mythic.copy());
+        compressor.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(0, 0));
+        helper.assertValueEqual(BasicProcessor.updateCounter(20, compressor), 1, "Air Compressor length with Mythic multiplier");
+        compressor.getEnergy().set(compressor.getEnergy().getCapacity());
+        compressor.tick();
+        compressor.tick();
+        helper.assertTrue(compressor.getFluidStackFromTank(0).getAmount() > 0,
+                "Air Compressor with Mythic multiplier failed to produce Compressed Air");
+
+        // Electric Furnace (200-tick base): 1..4 Quartz -> 155, 110, 65, 5; Mythic -> 1; mid-craft clamp >= 1.
+        VETileEntity furnace = poweredElectricFurnace(helper, Items.RAW_IRON);
+        int furnUpgradeSlot = VEContainers.ELECTRIC_FURNACE_FACTORY.upgradeSlotId();
+        int[] expected200 = {155, 110, 65, 5};
+        for (int count = 1; count <= 4; count++) {
+            furnace.getInventory().setStack(furnUpgradeSlot, new ItemStack(VEItems.QUARTZ_MULTIPLIER.get(), count));
+            furnace.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(0, 0));
+            int len = BasicProcessor.updateCounter(200, furnace);
+            helper.assertValueEqual(len, expected200[count - 1], "Electric Furnace length with " + count + " Quartz Multipliers");
+        }
+        // Mid-craft insertion of 4 Quartz Multipliers at 5 ticks left must clamp to 1, not reset to 5.
+        furnace.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(5, 200));
+        furnace.getInventory().setStack(furnUpgradeSlot, new ItemStack(VEItems.QUARTZ_MULTIPLIER.get(), 4));
+        BasicProcessor.updateCounter(200, furnace);
+        helper.assertValueEqual(furnace.getData(VEAttachments.COUNTER_LENGTH).counter(), 1,
+                "Electric Furnace mid-craft upgrade counter reset instead of clamping to 1");
+
+        // Dimensional Laser (20-tick base) with 3 Quartz Multipliers must extract without livelock.
+        ServerLevel level = helper.getLevel();
+        BlockPos laserRel = new BlockPos(0, 4, 0);
+        for (int dy = 1; dy <= 3; dy++) {
+            helper.setBlock(laserRel.below(dy), VEBlocks.SOLARIUM_MACHINE_CASING_BLOCK.get());
+        }
+        VETileEntity laser = MachineKit.place(helper, laserRel, VEBlocks.DIMENSIONAL_LASER.block().get());
+        laser.setData(VEAttachments.BUILD_TICK, 1000);
+        laser.getEnergy().set(laser.getEnergy().getCapacity());
+        laser.getInventory().setStack(VEContainers.DIMENSIONAL_LASER_FACTORY.upgradeSlotId(),
+                new ItemStack(VEItems.QUARTZ_MULTIPLIER.get(), 3));
+        ChunkPos laserChunk = ChunkPos.containing(helper.absolutePos(laserRel));
+        ChunkFluids.loadInstance(level);
+        if (ChunkFluids.getInstance().getChunkFluid(laserChunk) == null) {
+            ChunkFluids.getInstance().add(new ChunkFluid(laserChunk,
+                    new ArrayList<>(List.of(new Pair<>(VEFluids.CRUDE_OIL_REG.get(), 250)))));
+        }
+        ItemStack rfid = new ItemStack(VEItems.RFID_CHIP.get());
+        rfid.set(VEDataComponents.CHUNK_FLUID_DATA, new ChunkFluidData(laserChunk.x(), laserChunk.z(),
+                List.of(new FluidStack(VEFluids.CRUDE_OIL_REG.get(), 250))));
+        laser.getInventory().setStack(2, rfid);
+        for (int t = 0; t < 10; t++) {
+            laser.tick();
+        }
+        helper.assertTrue(laser.getFluidStackFromTank(0).getAmount() > 0,
+                "Dimensional Laser with 3 Quartz Multipliers livelocked instead of extracting");
+        GameTestLog.pass(helper, "processor_h27_proportional_multipliers", "");
+    }
+
+    /**
+     * {@code BasicProcessor.tick()} refuses to complete on the final tick ({@code counter == 1})
+     * when unpowered or when a multiblock is broken, and clears {@code LIT} when output-stalled.
+     */
+    private static void basicFinalTickGuardsAndStalledLit(GameTestHelper helper) {
+        // Unpowered Crusher at counter == 1 must not complete and must go unlit.
+        VETileEntity unpowered = MachineKit.place(helper, MACHINE, VEBlocks.CRUSHER.block().get());
+        unpowered.getEnergy().set(unpowered.getEnergy().getCapacity());
+        unpowered.getInventory().setStack(CRUSHER_INPUT_SLOT, new ItemStack(Items.END_STONE_BRICKS));
+        unpowered.tick();
+        unpowered.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(1, 200));
+        unpowered.getEnergy().set(0);
+        unpowered.tick();
+        helper.assertTrue(unpowered.getInventory().getStack(CRUSHER_OUTPUT_SLOT).isEmpty(),
+                "unpowered Crusher completed recipe on counter == 1");
+        helper.assertFalse(isLit(helper, MACHINE), "unpowered Crusher stayed lit on counter == 1");
+
+        // Output-stalled Crusher at counter == 1 must clear LIT.
+        VETileEntity stalled = MachineKit.place(helper, SECOND_MACHINE, VEBlocks.CRUSHER.block().get());
+        stalled.getEnergy().set(stalled.getEnergy().getCapacity());
+        stalled.getInventory().setStack(CRUSHER_INPUT_SLOT, new ItemStack(Items.END_STONE_BRICKS));
+        stalled.getInventory().setStack(CRUSHER_OUTPUT_SLOT, new ItemStack(Items.DIAMOND, 64));
+        stalled.tick();
+        stalled.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(1, 200));
+        stalled.tick();
+        helper.assertFalse(isLit(helper, SECOND_MACHINE), "output-stalled Crusher stayed lit");
+
+        // Incomplete multiblock (Distillation Unit without casing) at counter == 1 must not complete.
+        BlockPos unitPos = new BlockPos(4, 1, 0);
+        VETileEntity unit = MachineKit.place(helper, unitPos, VEBlocks.DISTILLATION_UNIT.block().get());
+        unit.getEnergy().set(unit.getEnergy().getCapacity());
+        MachineKit.setTank(unit, 0, new FluidStack(VEFluids.CRUDE_OIL_REG.get(), 4000));
+        unit.tick();
+        unit.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(1, 200));
+        unit.tick();
+        helper.assertValueEqual(unit.getFluidStackFromTank(0).getAmount(), 4000,
+                "broken-multiblock Distillation Unit completed recipe on counter == 1");
+        helper.assertFalse(isLit(helper, unitPos), "broken-multiblock Distillation Unit stayed lit");
+        GameTestLog.pass(helper, "processor_basic_final_tick_guards_and_stalled_lit", "");
+    }
+
+    /**
+     * Battery Box simulates item energy reception before extracting from its own buffer, never
+     * voiding FE when an item only accepts part of the transfer rate.
+     */
+    private static void batteryBoxFeSimulation(GameTestHelper helper) {
+        VETileEntity box = MachineKit.place(helper, MACHINE, VEBlocks.BATTERY_BOX.block().get());
+        int startBoxEnergy = 10_000;
+        box.getEnergy().set(startBoxEnergy);
+        ItemStack battery = new ItemStack(VEItems.MERCURY_BATTERY.get());
+        EnergyHandler itemEnergy = VEItemCapabilities.getEnergyHandler(battery);
+        int maxBattery = itemEnergy.getCapacityAsInt();
+        // Leave only 100 FE of room in the battery (less than transfer rate).
+        fillEnergyItem(itemEnergy, maxBattery - 100);
+        box.getInventory().setStack(0, battery);
+
+        box.tick();
+        ItemStack moved = box.getInventory().getStack(1);
+        helper.assertFalse(moved.isEmpty(), "fully charged battery did not move to output slot 1");
+        helper.assertValueEqual(VEItemCapabilities.getEnergyHandler(moved).getAmountAsInt(), maxBattery, "battery energy");
+        helper.assertValueEqual(box.getEnergy().getAmountAsInt(), startBoxEnergy - 100,
+                "Battery Box extracted more FE than the battery accepted");
+        GameTestLog.pass(helper, "processor_battery_box_fe_simulation", "");
+    }
+
+    /**
+     * Removing a Dimensional Laser's RFID chip mid-cycle resets its counter to (0, 0), and
+     * reinserting the chip resumes extraction cleanly within one cycle.
+     */
+    private static void dimensionalLaserRfidRemoval(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos laserRel = new BlockPos(2, 4, 2);
+        for (int dy = 1; dy <= 3; dy++) {
+            helper.setBlock(laserRel.below(dy), VEBlocks.SOLARIUM_MACHINE_CASING_BLOCK.get());
+        }
+        VETileEntity laser = MachineKit.place(helper, laserRel, VEBlocks.DIMENSIONAL_LASER.block().get());
+        laser.setData(VEAttachments.BUILD_TICK, 1000);
+        laser.getEnergy().set(laser.getEnergy().getCapacity());
+
+        ChunkPos chunkPos = ChunkPos.containing(helper.absolutePos(laserRel));
+        ChunkFluids.loadInstance(level);
+        if (ChunkFluids.getInstance().getChunkFluid(chunkPos) == null) {
+            ChunkFluids.getInstance().add(new ChunkFluid(chunkPos,
+                    new ArrayList<>(List.of(new Pair<>(VEFluids.CRUDE_OIL_REG.get(), 250)))));
+        }
+        ItemStack rfid = new ItemStack(VEItems.RFID_CHIP.get());
+        rfid.set(VEDataComponents.CHUNK_FLUID_DATA, new ChunkFluidData(chunkPos.x(), chunkPos.z(),
+                List.of(new FluidStack(VEFluids.CRUDE_OIL_REG.get(), 250))));
+        laser.getInventory().setStack(2, rfid);
+        laser.tick();
+        laser.tick();
+        helper.assertTrue(laser.getData(VEAttachments.COUNTER_LENGTH).counter() > 0, "Dimensional Laser did not start cycle");
+
+        // Remove chip mid-cycle -> resets cleanly to (0, 0).
+        laser.getInventory().setStack(2, ItemStack.EMPTY);
+        laser.tick();
+        helper.assertValueEqual(laser.getData(VEAttachments.COUNTER_LENGTH), new CounterLength(0, 0),
+                "Dimensional Laser counter after RFID removal");
+
+        // Reinsert chip -> resumes and extracts within 1 cycle.
+        laser.getInventory().setStack(2, rfid);
+        int cycleTicks = Config.DIMENSIONAL_LASER_PROCESS_TIME.get() + 5;
+        for (int t = 0; t < cycleTicks; t++) {
+            laser.tick();
+        }
+        helper.assertTrue(laser.getFluidStackFromTank(0).getAmount() > 0,
+                "Dimensional Laser did not resume extraction after RFID reinsertion");
+        GameTestLog.pass(helper, "processor_dimensional_laser_rfid_removal", "");
     }
 }

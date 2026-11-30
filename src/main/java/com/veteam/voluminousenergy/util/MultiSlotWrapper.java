@@ -47,11 +47,18 @@ public class MultiSlotWrapper implements ResourceHandler<ItemResource> {
 
     @Override
     public long getCapacityAsLong(int slot, ItemResource resource) {
-        return inventory.getCapacityAsLong(slot, resource);
+        if (managerHashMap.containsKey(slot)) {
+            return inventory.getCapacityAsLong(slot, resource);
+        }
+        return 0;
     }
 
     @Override
     public boolean isValid(int slot, ItemResource resource) {
+        VESlotManager manager = managerHashMap.get(slot);
+        if (manager == null || manager.getSlotType() == SlotType.OUTPUT || manager.getSlotType() == SlotType.FLUID_OUTPUT || !manager.getStatus()) {
+            return false;
+        }
         return inventory.isValid(slot, resource);
     }
 

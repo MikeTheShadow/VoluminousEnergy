@@ -22,6 +22,8 @@ import java.util.List;
 
 public class BasicProcessor implements AbstractRecipeProcessor {
 
+    private static final float[] QUARTZ_MULTIPLIER_RATIOS = {0.775F, 0.55F, 0.325F, 0.025F};
+
     SoundEvent soundEvent = VESounds.GENERAL_MACHINE_NOISE;
 
     VERecipe selectedRecipe = null;
@@ -52,15 +54,27 @@ public class BasicProcessor implements AbstractRecipeProcessor {
 
         CounterLength currentTick = tile.getData(VEAttachments.COUNTER_LENGTH);
 
-        if (currentTick.counter() > 1 && processRecipe(tile)) {
-            tickCounter(tile,currentTick);
-        } else if (currentTick.counter() <= 1 && completeRecipe(tile)) {
+        if (currentTick.counter() > 1) {
+            if (processRecipe(tile)) {
+                tickCounter(tile, currentTick);
+            }
+        } else if (canCompleteFinalTick(tile) && completeRecipe(tile)) {
             tile.consumeEnergy();
             this.markRecipeDirty();
             this.setRecipeReady(false);
             tile.markFluidInputDirty();
-            tickCounter(tile,currentTick);
+            tickCounter(tile, currentTick);
+        } else {
+            onFinalTickStalled(tile);
         }
+    }
+
+    protected boolean canCompleteFinalTick(VETileEntity tile) {
+        return tile.canConsumeEnergy();
+    }
+
+    protected void onFinalTickStalled(VETileEntity tile) {
+        tile.setLit(false);
     }
 
     void tickCounter(VETileEntity tile,CounterLength currentTick) {
@@ -133,7 +147,7 @@ public class BasicProcessor implements AbstractRecipeProcessor {
             length = calculateCounter(recipe.getProcessTime(), ItemStack.EMPTY);
         }
 
-        CounterLength newLength = new CounterLength(length + 1, length + 1);
+        CounterLength newLength = new CounterLength(length, length);
         CounterLength oldLength = tile.getData(VEAttachments.COUNTER_LENGTH);
         if (selectedRecipe != recipe || oldLength.counter() == 0) {
             selectedRecipe = recipe;
@@ -149,21 +163,15 @@ public class BasicProcessor implements AbstractRecipeProcessor {
     }
 
     private static int calculateCounter(int processTime, ItemStack upgradeStack) {
-
-        processTime++; // Since the last tick isn't counted
         float multiplier = upgradeStack.getOrDefault(VEDataComponents.MULTIPLIER_DATA, 0.0F);
 
-        if (upgradeStack.getItem() == VEItems.QUARTZ_MULTIPLIER.get()) {
-            int count = upgradeStack.getCount();
-            if (count == 4) {
-                return 5;
-            } else {
-                return (-45 * upgradeStack.getCount()) + processTime;
-            }
-        } else if (multiplier != 0) {
-            return (int) (processTime * multiplier);
+        if (upgradeStack.getItem() == VEItems.QUARTZ_MULTIPLIER.get() && upgradeStack.getCount() > 0) {
+            int ratioIndex = Math.min(upgradeStack.getCount(), QUARTZ_MULTIPLIER_RATIOS.length) - 1;
+            return Math.max(1, Math.round(processTime * QUARTZ_MULTIPLIER_RATIOS[ratioIndex]));
+        } else if (multiplier > 0.0F) {
+            return Math.max(1, Math.round(processTime * multiplier));
         }
-        return processTime;
+        return Math.max(1, processTime);
     }
 
     /**
@@ -174,8 +182,7 @@ public class BasicProcessor implements AbstractRecipeProcessor {
      * @return The new length. Only need to use this if you potentially overwrite
      *         the changes here (this.setData("length") for example)
      */
-    public static int updateCounter(int defaultProcessTime,VETileEntity tile) {
-        defaultProcessTime++; // Since the last tick isn't counted
+    public static int updateCounter(int defaultProcessTime, VETileEntity tile) {
         int newLength;
         VEItemStackHandler handler = tile.getInventory();
         VEEnergyStorage energy = tile.getEnergy();
@@ -187,12 +194,17 @@ public class BasicProcessor implements AbstractRecipeProcessor {
         }
 
         CounterLength counterLength = tile.getData(VEAttachments.COUNTER_LENGTH);
+        int newCounterValue;
+        if (counterLength.counter() <= 0 || counterLength.length() <= 0) {
+            newCounterValue = newLength;
+        } else if (counterLength.length() == newLength) {
+            newCounterValue = counterLength.counter();
+        } else {
+            double ratio = (double) counterLength.length() / (double) newLength;
+            newCounterValue = Math.max(1, (int) Math.round(counterLength.counter() / ratio));
+        }
 
-        double ratio = (double) counterLength.length() / (double) newLength;
-
-        int ratioedCounter = (int) (counterLength.counter() / ratio);
-
-        CounterLength newCounter = new CounterLength(ratioedCounter == 0 ? newLength : ratioedCounter, newLength);
+        CounterLength newCounter = new CounterLength(newCounterValue, newLength);
         tile.setData(VEAttachments.COUNTER_LENGTH, newCounter);
         tile.setChanged();
         return newLength;

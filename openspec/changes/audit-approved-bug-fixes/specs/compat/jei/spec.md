@@ -13,3 +13,10 @@ When JEI is installed, `AqueoulizingCategory` SHALL add all items in each item i
 #### Scenario: Looking up a modded sulfur dust in JEI
 - **WHEN** another mod adds an item to `c:dusts/sulfur` and a player checks its JEI uses
 - **THEN** the Aqueoulizer sulfuric acid recipe appears in JEI uses
+
+### Requirement: Generic Sawmill JEI entries focus-link each log with its matching planks
+When JEI is installed, `SawmillCategory` SHALL create a focus link between the log input slot and the primary plank output slot on generic log recipes so focusing a single log displays only its matching planks.
+
+#### Scenario: Viewing Sawmill uses of Oak Log in JEI
+- **WHEN** a player checks JEI uses for `minecraft:oak_log` in the Sawmill category
+- **THEN** the generic log recipe shows `minecraft:oak_planks` in the output slot rather than cycling through every wood type

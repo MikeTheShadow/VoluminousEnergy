@@ -8,6 +8,9 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -15,9 +18,12 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BucketPickup;
+import net.minecraft.world.level.block.LiquidBlockContainer;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
 
 import java.util.List;
 
@@ -38,6 +44,7 @@ public class BlockTests {
         tests.add(GameTestDefinition.of("block_ore_experience", 20, BlockTests::oreExperience));
         tests.add(GameTestDefinition.of("block_loot_fortune_and_self_drops", 20, BlockTests::lootFortuneAndSelfDrops));
         tests.add(GameTestDefinition.of("block_loot_enchantment_predicates", 20, BlockTests::lootEnchantmentPredicates));
+        tests.add(GameTestDefinition.of("block_dimensional_laser_broken_server_side", 20, BlockTests::dimensionalLaserBrokenServerSide));
     }
 
     /**
@@ -45,11 +52,15 @@ public class BlockTests {
      */
     private static void riceUpperHalfHoldsNoWater(GameTestHelper helper) {
         BlockPos upper = plantRice(helper);
+        BlockPos absUpper = helper.absolutePos(upper);
         BlockState upperState = helper.getBlockState(upper);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
 
         helper.assertTrue(upperState.getFluidState().isEmpty(), "the upper half holds " + upperState.getFluidState());
-        ItemStack scooped = ((BucketPickup) upperState.getBlock()).pickupBlock(helper.makeMockPlayer(GameType.SURVIVAL),
-                helper.getLevel(), helper.absolutePos(upper), upperState);
+        helper.assertFalse(((LiquidBlockContainer) upperState.getBlock()).canPlaceLiquid(player, helper.getLevel(), absUpper, upperState, Fluids.WATER),
+                "the upper half accepted waterlogging");
+        ItemStack scooped = ((BucketPickup) upperState.getBlock()).pickupBlock(player,
+                helper.getLevel(), absUpper, upperState);
         helper.assertTrue(scooped.isEmpty(), "the upper half gave " + scooped);
         GameTestLog.pass(helper, "block_rice_upper_half_holds_no_water", "");
     }
@@ -68,15 +79,35 @@ public class BlockTests {
     }
 
     /**
-     * Ores drop 1 to 5 experience times one more than the Fortune level, and none with Silk Touch.
+     * Ores drop 1 to 5 experience times one more than the Fortune level, none with Silk Touch, and
+     * {@code spawnAfterBreak} does not spawn extra experience orbs directly.
      */
     private static void oreExperience(GameTestHelper helper) {
         ItemStack silkTouchShovel = enchanted(helper, Items.DIAMOND_SHOVEL, Enchantments.SILK_TOUCH, 1);
+        ItemStack fortuneTwoShovel = enchanted(helper, Items.DIAMOND_SHOVEL, Enchantments.FORTUNE, 2);
+        ItemStack plainShovel = new ItemStack(Items.DIAMOND_SHOVEL);
+        ItemStack silkTouchPickaxe = enchanted(helper, Items.DIAMOND_PICKAXE, Enchantments.SILK_TOUCH, 1);
         ItemStack fortuneTwoPickaxe = enchanted(helper, Items.DIAMOND_PICKAXE, Enchantments.FORTUNE, 2);
         ItemStack plainPickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
 
+        BlockPos absOre = helper.absolutePos(ORE);
+        AABB orbBox = new AABB(absOre).inflate(3.0D);
+        BlockState saltpeterState = VEBlocks.SALTPETER_ORE.get().defaultBlockState();
+        helper.setBlock(ORE, saltpeterState);
+        saltpeterState.spawnAfterBreak(helper.getLevel(), absOre, silkTouchShovel, true);
+        saltpeterState.spawnAfterBreak(helper.getLevel(), absOre, plainShovel, true);
+        List<ExperienceOrb> spawnedOrbs = helper.getLevel().getEntitiesOfClass(ExperienceOrb.class, orbBox);
+        helper.assertTrue(spawnedOrbs.isEmpty(), "SaltpeterOre.spawnAfterBreak directly spawned " + spawnedOrbs.size() + " experience orb(s)");
+
         for (int roll = 0; roll < ROLLS; roll++) {
             helper.assertValueEqual(experience(helper, VEBlocks.SALTPETER_ORE.get(), silkTouchShovel), 0, "Saltpeter Ore experience with Silk Touch");
+            int saltpeterPlain = experience(helper, VEBlocks.SALTPETER_ORE.get(), plainShovel);
+            helper.assertTrue(saltpeterPlain >= 1 && saltpeterPlain <= 5, "Saltpeter Ore dropped " + saltpeterPlain + " experience with a plain shovel");
+            int saltpeterFortune = experience(helper, VEBlocks.SALTPETER_ORE.get(), fortuneTwoShovel);
+            helper.assertTrue(saltpeterFortune >= 3 && saltpeterFortune <= 15 && saltpeterFortune % 3 == 0,
+                    "Saltpeter Ore dropped " + saltpeterFortune + " experience with Fortune II");
+
+            helper.assertValueEqual(experience(helper, VEBlocks.GALENA_ORE.get(), silkTouchPickaxe), 0, "Galena Ore experience with Silk Touch");
             int plain = experience(helper, VEBlocks.GALENA_ORE.get(), plainPickaxe);
             helper.assertTrue(plain >= 1 && plain <= 5, "Galena Ore dropped " + plain + " experience with a plain pickaxe");
             int fortune = experience(helper, VEBlocks.GALENA_ORE.get(), fortuneTwoPickaxe);
@@ -123,15 +154,34 @@ public class BlockTests {
         }
 
         // Each break rolls 0 to 2 Raw Sulfur when the bonus applies, so 50 breaks settle both checks.
+        ItemStack silkAndFortunePickaxe = enchanted(helper, Items.DIAMOND_PICKAXE, Enchantments.SILK_TOUCH, 1);
+        silkAndFortunePickaxe.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.FORTUNE), 3);
         for (Block ore : List.of(VEBlocks.GALENA_ORE.get(), VEBlocks.DEEPSLATE_GALENA_ORE.get(), VEBlocks.CINNABAR_ORE.get(), VEBlocks.DEEPSLATE_CINNABAR_ORE.get())) {
             boolean sulfurWithFortune = false;
             for (int roll = 0; roll < ROLLS; roll++) {
                 helper.assertFalse(drops(helper, ore, efficiencyPickaxe).stream().anyMatch(stack -> stack.is(VEItems.RAW_SULFUR.get())), ore + " dropped Raw Sulfur to an Efficiency pickaxe");
+                helper.assertFalse(drops(helper, ore, silkAndFortunePickaxe).stream().anyMatch(stack -> stack.is(VEItems.RAW_SULFUR.get())), ore + " dropped Raw Sulfur to a Silk Touch + Fortune pickaxe");
                 sulfurWithFortune |= drops(helper, ore, fortunePickaxe).stream().anyMatch(stack -> stack.is(VEItems.RAW_SULFUR.get()));
             }
             helper.assertTrue(sulfurWithFortune, ore + " never dropped Raw Sulfur with Fortune III");
         }
         GameTestLog.pass(helper, "block_loot_enchantment_predicates", "");
+    }
+
+    /**
+     * Breaking or replacing a Dimensional Laser server-side completes cleanly without touching
+     * client-only classes.
+     */
+    private static void dimensionalLaserBrokenServerSide(GameTestHelper helper) {
+        BlockPos absPos = helper.absolutePos(ORE);
+        helper.setBlock(ORE, VEBlocks.DIMENSIONAL_LASER.block().get());
+        helper.getLevel().destroyBlock(absPos, false);
+        helper.assertBlockPresent(Blocks.AIR, ORE);
+
+        helper.setBlock(ORE, VEBlocks.DIMENSIONAL_LASER.block().get());
+        helper.getLevel().setBlock(absPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        helper.assertBlockPresent(Blocks.AIR, ORE);
+        GameTestLog.pass(helper, "block_dimensional_laser_broken_server_side", "");
     }
 
     private static List<ItemStack> drops(GameTestHelper helper, Block block, ItemStack tool) {

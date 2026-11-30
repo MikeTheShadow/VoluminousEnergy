@@ -31,7 +31,7 @@ public class RNGBasicParser extends BasicParser {
             ItemStack stack = tile.getInventory().getStack(pos.tilePos());
             ItemStack result = recipe.getResult(pos.recipePos());
             if (stack.isEmpty() || result.isEmpty()) continue;
-            if (!stack.is(result.getItem()) || result.getCount() + stack.getCount() > result.getMaxStackSize())
+            if (!ItemStack.isSameItemSameComponents(stack, result) || result.getCount() + stack.getCount() > result.getMaxStackSize())
                 return false;
         }
         return super.canCompleteRecipe(tile);

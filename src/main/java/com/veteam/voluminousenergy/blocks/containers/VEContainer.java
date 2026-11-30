@@ -138,6 +138,9 @@ public abstract class VEContainer extends AbstractContainerMenu {
     }
 
     public int powerScreen(int px) {
+        if (tileEntity.getEnergy() == null) {
+            return 0;
+        }
         int max = tileEntity.getEnergy().getCapacity();
         if (max <= 0) {
             return 0;
@@ -188,15 +191,7 @@ public abstract class VEContainer extends AbstractContainerMenu {
             returnStack = slotStack.copy();
 
             if (index < machineSlotCount) {
-
-                if(slot instanceof VEContainerFactory.VESlot veSlot) {
-                    veSlot.preQuickMoveStack(slotStack);
-                }
-
                 if (!this.moveItemStackTo(slotStack, machineSlotCount, this.slots.size(), true)) {
-                    if (slot instanceof VEContainerFactory.VESlot veSlot) {
-                        veSlot.quickMoveStackFailed(slotStack);
-                    }
                     return ItemStack.EMPTY;
                 }
                 slot.onQuickCraft(slotStack, returnStack);

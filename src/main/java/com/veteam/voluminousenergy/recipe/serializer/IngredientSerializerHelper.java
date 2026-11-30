@@ -6,8 +6,8 @@ import com.veteam.voluminousenergy.recipe.VERecipe;
 import com.veteam.voluminousenergy.util.recipe.VERecipeCodecs;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -51,8 +51,9 @@ public class IngredientSerializerHelper<T extends VERecipe> {
     }
 
     public void toNetwork(RegistryFriendlyByteBuf buffer, T recipe) {
-        buffer.writeInt(recipe.getRegistryIngredients().size());
-        for (VERecipeCodecs.RegistryIngredient ingredient : recipe.getRegistryIngredients()) {
+        List<VERecipeCodecs.RegistryIngredient> ingredients = recipe.getRegistryIngredients();
+        buffer.writeInt(ingredients.size());
+        for (VERecipeCodecs.RegistryIngredient ingredient : ingredients) {
             VERecipeCodecs.VE_LAZY_INGREDIENT_STREAM_CODEC.encode(buffer, ingredient);
         }
 

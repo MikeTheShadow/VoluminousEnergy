@@ -20,15 +20,6 @@ public interface SlotWithIOListener {
      */
     void onSet(ItemStack stack, int slot, VEItemStackHandler handler, boolean isClientSide);
 
-    void preQuickMoveStack(VEItemStackHandler h, ItemStack multitool, boolean isClientSide);
-
-    /**
-     * Called when a shift-click out of the slot moved nothing, after {@link #preQuickMoveStack} ran, so
-     * the listener can undo what it did there.
-     */
-    default void quickMoveStackFailed(VEItemStackHandler h, ItemStack stack, boolean isClientSide) {
-    }
-
     /**
      * Called before any click on the slot is handled, while the stack the click will move is still only
      * in the handler. Slots hand out copies, so this is the last point a listener can change that stack.

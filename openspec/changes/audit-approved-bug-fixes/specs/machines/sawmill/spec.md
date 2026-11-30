@@ -26,8 +26,8 @@ Generic log sawing SHALL accept and saw a stripped log exactly as it does the lo
 - **WHEN** a hopper tries to insert Cobblestone into the Sawmill's plank output slot
 - **THEN** the insertion is refused
 
-### Requirement: Sawmill matches logs by full id and explicit log recipes take precedence over generic sawing
-Generic log sawing SHALL pair each log with the planks from the same namespace, so a log from another mod that shares a vanilla log's name does not replace the vanilla pairing. A log that has its own Sawmill recipe SHALL run that recipe instead of being refused because the generic log recipe also matches it.
+### Requirement: Sawmill matches logs by full id, publishes its cache thread-safely, and lets explicit log recipes take precedence
+Generic log sawing SHALL pair each log with the planks from the same namespace, so a log from another mod that shares a vanilla log's name does not replace the vanilla pairing. `SawmillParser.cache` SHALL be published atomically as an immutable `Map` via a `volatile` reference so concurrent access from the integrated server and client/JEI threads never races. `SawmillParser.canCompleteRecipe()` SHALL guard against a null plank lookup, and `canInsertItem()` SHALL dispatch on `recipe.isLogRecipe()` so disabling generic log sawing does not fall through to the placeholder recipe's output slots. A log that has its own Sawmill recipe SHALL run that recipe instead of being refused because the generic log recipe also matches it.
 
 #### Scenario: Datapack adds a Sawmill recipe for Oak Logs
 - **WHEN** a datapack adds a `voluminousenergy:sawmilling` recipe for `minecraft:oak_log` and Oak Logs are placed in slot 0

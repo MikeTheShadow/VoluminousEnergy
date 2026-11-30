@@ -16,7 +16,7 @@ Swapping a Multitool in Tooling Station slot 2 with another Multitool on the cur
 - **THEN** Multitool A still holds the Solarium Drill Bit and slots 3 through 6 are empty
 
 ### Requirement: Multitool accepts only combustible fuel and never drains fuel on query or accrues negative energy
-The Multitool's internal tank SHALL accept only combustible fluids. Querying mining speed SHALL NOT drain fluid or grant full bit speed on non-combustible fluids, and breaking zero-hardness blocks without fuel SHALL clamp stored energy at 0 instead of accumulating negative debt.
+The Multitool's internal tank SHALL accept only combustible fluids. Querying mining speed SHALL NOT drain fluid or grant full bit speed on non-combustible fluids, refueling SHALL NOT drain non-combustible fluids that may already be present from an older save and SHALL clamp any legacy negative energy at 0 before adding fuel usages, and breaking zero-hardness blocks without fuel SHALL clamp stored energy at 0 instead of accumulating negative debt.
 
 #### Scenario: Attempting to fill a Multitool with Water
 - **WHEN** a player tries to fill a Multitool with Water

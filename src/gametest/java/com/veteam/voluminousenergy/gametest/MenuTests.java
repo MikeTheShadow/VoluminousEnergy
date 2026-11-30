@@ -4,6 +4,7 @@ import com.veteam.voluminousenergy.blocks.blocks.VEBlocks;
 import com.veteam.voluminousenergy.blocks.containers.VEContainer;
 import com.veteam.voluminousenergy.blocks.containers.VEContainerFactory;
 import com.veteam.voluminousenergy.blocks.containers.VEContainers;
+import com.veteam.voluminousenergy.blocks.tiles.VETileEntities;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
 import com.veteam.voluminousenergy.blocks.tiles.inventory.VEItemStackHandler;
 import com.veteam.voluminousenergy.items.VEItems;
@@ -35,8 +36,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.storage.TagValueInput;
+import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
@@ -75,6 +78,9 @@ public class MenuTests {
         tests.add(GameTestDefinition.of("menu_tooling_station_shift_click_full_inventory", 20, MenuTests::toolingStationShiftClickFullInventory));
         tests.add(GameTestDefinition.of("menu_battery_box_packet_ignored_by_tank", 20, MenuTests::batteryBoxPacketIgnoredByTank));
         tests.add(GameTestDefinition.of("menu_direction_packets_ignore_invalid_directions", 20, MenuTests::directionPacketsIgnoreInvalidDirections));
+        tests.add(GameTestDefinition.of("menu_power_screen_overflow_and_zero_max", 20, MenuTests::powerScreenOverflowAndZeroMax));
+        tests.add(GameTestDefinition.of("menu_tank_direction_ignores_ignore_direction_tank", 20, MenuTests::tankDirectionIgnoresIgnoreDirectionTank));
+        tests.add(GameTestDefinition.of("menu_direction_packet_null_container", 20, MenuTests::directionPacketNullContainer));
     }
 
     private static AbstractContainerMenu open(VETileEntity tile, ServerPlayer player) {
@@ -223,14 +229,22 @@ public class MenuTests {
     }
 
     /**
-     * A placed Crusher exposes its upgrade slot, and shift-clicking a Quartz Multiplier moves it there.
+     * A placed Crusher exposes its upgrade slot before any menu opens, factory instances do not share
+     * energy storage state, and shift-clicking a Quartz Multiplier moves it into the upgrade slot.
      */
     private static void shiftClickUpgradeIntoUpgradeSlot(GameTestHelper helper) {
+        int upgradeSlot = VEContainers.CRUSHER_FACTORY.upgradeSlotId();
+        BlockPos absPos = helper.absolutePos(MACHINE);
+        VETileEntity createdFirst = VETileEntities.CRUSHER_FACTORY.create(absPos, VEBlocks.CRUSHER.block().get().defaultBlockState());
+        helper.assertValueEqual(createdFirst.getEnergy().getUpgradeSlotId(), upgradeSlot, "fresh factory Crusher upgrade slot");
+        createdFirst.getEnergy().setUpgradeSlotId(-1);
+        VETileEntity createdSecond = VETileEntities.CRUSHER_FACTORY.create(absPos, VEBlocks.CRUSHER.block().get().defaultBlockState());
+        helper.assertValueEqual(createdSecond.getEnergy().getUpgradeSlotId(), upgradeSlot, "second factory Crusher upgrade slot after mutating first");
+
         Player player = MachineKit.mockPlayer(helper);
         Item quartz = VEItems.QUARTZ_MULTIPLIER.get();
         player.getInventory().setItem(TOP_LEFT_PLAYER_SLOT, new ItemStack(quartz));
         VEContainer menu = open(helper, VEBlocks.CRUSHER.block().get(), VEContainers.CRUSHER_FACTORY, player);
-        int upgradeSlot = VEContainers.CRUSHER_FACTORY.upgradeSlotId();
 
         helper.assertValueEqual(menu.getTileEntity().getEnergy().getUpgradeSlotId(), upgradeSlot, "the Crusher's upgrade slot");
         helper.assertValueEqual(menu.getUpgradeSlotId(), upgradeSlot, "the menu's upgrade slot");
@@ -247,8 +261,11 @@ public class MenuTests {
         VETileEntity crusher = MachineKit.place(helper, MACHINE, VEBlocks.CRUSHER.block().get());
         int consumption = crusher.getEnergy().getConsumption();
         CompoundTag saved = crusher.saveWithoutMetadata(helper.getLevel().registryAccess());
-        saved.putInt("energy_consumption", consumption + 1000);
-        saved.putInt("upgrade_slot", -1);
+        CompoundTag energyTag = saved.getCompoundOrEmpty("energy");
+        helper.assertFalse(energyTag.isEmpty(), "saved Crusher had no nested energy compound");
+        energyTag.putInt("energy_consumption", consumption + 1000);
+        energyTag.putInt("upgrade_slot", -1);
+        saved.put("energy", energyTag);
 
         crusher.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
         helper.assertValueEqual(crusher.getEnergy().getConsumption(), consumption, "consumption after load");
@@ -378,6 +395,64 @@ public class MenuTests {
         helper.assertValueEqual(unit.getRelationalTank(0).getSideDirection(), tankDirection, "tank 0 direction");
         helper.assertValueEqual(facesExposingSlotZero(unit), facesExposingSlot, "faces exposing slot 0");
         GameTestLog.pass(helper, "menu_direction_packets_ignore_invalid_directions", "");
+    }
+
+    /**
+     * {@link VEContainer#powerScreen(int)} scales huge buffers without 32-bit overflow and returns 0
+     * without dividing by zero when maximum energy is 0.
+     */
+    private static void powerScreenOverflowAndZeroMax(GameTestHelper helper) {
+        Player player = MachineKit.mockPlayer(helper);
+        VEContainer laserMenu = open(helper, VEBlocks.DIMENSIONAL_LASER.block().get(), VEContainers.DIMENSIONAL_LASER_FACTORY, player);
+        VETileEntity laser = laserMenu.getTileEntity();
+        laser.getEnergy().set(100_000_000);
+        int scaled = laserMenu.powerScreen(50);
+        helper.assertTrue(scaled >= 8 && scaled <= 10, "Dimensional Laser powerScreen(50) at 100M FE was " + scaled);
+
+        VEContainer tankMenu = open(helper, VEBlocks.ALUMINUM_TANK.block().get(), VEContainers.ALUMINUM_TANK_FACTORY, player);
+        helper.assertValueEqual(tankMenu.powerScreen(50), 0, "powerScreen(50) on a tank with null energy");
+
+        setEnergyCapacity(laser.getEnergy(), 0);
+        helper.assertValueEqual(laserMenu.powerScreen(50), 0, "powerScreen(50) when maxEnergy == 0");
+        GameTestLog.pass(helper, "menu_power_screen_overflow_and_zero_max", "scaled=" + scaled);
+    }
+
+    private static void setEnergyCapacity(SimpleEnergyHandler storage, int capacity) {
+        try {
+            Field field = SimpleEnergyHandler.class.getDeclaredField("capacity");
+            field.setAccessible(true);
+            field.setInt(storage, capacity);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Sending {@link TankDirectionPacket} to an {@code ignoreDirection} tank (like an Aluminum Tank)
+     * never duplicates the tank entry in {@code CapabilityMap}.
+     */
+    private static void tankDirectionIgnoresIgnoreDirectionTank(GameTestHelper helper) {
+        Player player = MachineKit.mockPlayer(helper);
+        VEContainer menu = open(helper, VEBlocks.ALUMINUM_TANK.block().get(), VEContainers.ALUMINUM_TANK_FACTORY, player);
+        VETileEntity tank = menu.getTileEntity();
+        for (int attempt = 0; attempt < 5; attempt++) {
+            TankDirectionPacket.handlePacket(new TankDirectionPayload(Direction.UP.get3DDataValue(), 0), menu);
+        }
+        for (Direction side : Direction.values()) {
+            int count = tank.getCapabilityMap().getFluidHandler(side, tank).size();
+            helper.assertValueEqual(count, 1, "tank count on face " + side + " after TankDirectionPacket");
+        }
+        GameTestLog.pass(helper, "menu_tank_direction_ignores_ignore_direction_tank", "");
+    }
+
+    /**
+     * Sending {@link DirectionButtonPacket} or {@link TankDirectionPacket} with a null container
+     * completes cleanly without throwing {@link NullPointerException}.
+     */
+    private static void directionPacketNullContainer(GameTestHelper helper) {
+        DirectionButtonPacket.handlePacket(new DirectionButtonPayload(Direction.UP.get3DDataValue(), 0), null);
+        TankDirectionPacket.handlePacket(new TankDirectionPayload(Direction.UP.get3DDataValue(), 0), null);
+        GameTestLog.pass(helper, "menu_direction_packet_null_container", "");
     }
 
     private static int facesExposingSlotZero(VETileEntity tile) {

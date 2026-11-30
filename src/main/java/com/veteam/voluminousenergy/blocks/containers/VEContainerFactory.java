@@ -153,14 +153,6 @@ public class VEContainerFactory {
             super.setStackCopy(stack);
         }
 
-        public void preQuickMoveStack(ItemStack stack) {
-            if (listener != null) listener.preQuickMoveStack(itemHandler, stack, isClientSide);
-        }
-
-        public void quickMoveStackFailed(ItemStack stack) {
-            if (listener != null) listener.quickMoveStackFailed(itemHandler, stack, isClientSide);
-        }
-
         public void beforeClick(int clickedSlot) {
             if (listener != null && clickedSlot == this.index) listener.beforeClick(itemHandler, getSlotIndex(), isClientSide);
         }

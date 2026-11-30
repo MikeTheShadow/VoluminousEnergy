@@ -8,6 +8,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.TransferPreconditions;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 import java.util.List;
@@ -21,6 +22,21 @@ import java.util.List;
 public class MultiFluidSlotWrapper implements ResourceHandler<FluidResource> {
     List<VERelationalTank> tanks;
     VETileEntity tileEntity;
+    private final SnapshotJournal<Boolean> changeJournal = new SnapshotJournal<>() {
+        @Override
+        protected Boolean createSnapshot() {
+            return Boolean.FALSE;
+        }
+
+        @Override
+        protected void revertToSnapshot(Boolean snapshot) {
+        }
+
+        @Override
+        protected void onRootCommit(Boolean originalState) {
+            onTanksChanged();
+        }
+    };
 
     public MultiFluidSlotWrapper(List<VERelationalTank> tanks, VETileEntity tileEntity) {
         this.tanks = tanks;
@@ -108,7 +124,7 @@ public class MultiFluidSlotWrapper implements ResourceHandler<FluidResource> {
         }
         int inserted = tanks.get(tank).getTank().insert(0, resource, amount, transaction);
         if (inserted > 0) {
-            onTanksChanged();
+            changeJournal.updateSnapshots(transaction);
         }
         return inserted;
     }
@@ -132,7 +148,7 @@ public class MultiFluidSlotWrapper implements ResourceHandler<FluidResource> {
         }
         int extracted = tanks.get(tank).getTank().extract(0, resource, amount, transaction);
         if (extracted > 0) {
-            onTanksChanged();
+            changeJournal.updateSnapshots(transaction);
         }
         return extracted;
     }
@@ -146,7 +162,7 @@ public class MultiFluidSlotWrapper implements ResourceHandler<FluidResource> {
             return false;
         }
         VEFluidTank fluidTank = relationalTank.getTank();
-        return fluidTank.isEmpty() || resource.getFluid() == fluidTank.getResource(0).getFluid();
+        return fluidTank.isEmpty() || resource.equals(fluidTank.getResource(0));
     }
 
     private boolean canDrain(int tank, FluidResource resource) {
@@ -157,7 +173,7 @@ public class MultiFluidSlotWrapper implements ResourceHandler<FluidResource> {
         if (!isSideEnabled(relationalTank) || !canDrainFrom(relationalTank)) {
             return false;
         }
-        return resource.getFluid() == relationalTank.getTank().getResource(0).getFluid();
+        return resource.equals(relationalTank.getTank().getResource(0));
     }
 
     private static boolean isSideEnabled(VERelationalTank tank) {
@@ -168,7 +184,7 @@ public class MultiFluidSlotWrapper implements ResourceHandler<FluidResource> {
         return Config.ALLOW_EXTRACTION_FROM_INPUT_TANKS.get() || tank.getTankType() == TankType.OUTPUT || tank.getTankType() == TankType.BOTH;
     }
 
-    private void onTanksChanged() {
+    void onTanksChanged() {
         if (tileEntity.getRecipeProcessor() instanceof BasicProcessor basicProcessor) {
             basicProcessor.markRecipeDirty();
         }

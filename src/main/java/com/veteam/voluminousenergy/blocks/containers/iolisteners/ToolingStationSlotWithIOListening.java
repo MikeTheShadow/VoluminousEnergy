@@ -34,10 +34,6 @@ public class ToolingStationSlotWithIOListening implements SlotWithIOListener {
     }
 
     @Override
-    public void preQuickMoveStack(VEItemStackHandler handler, ItemStack multitool, boolean isClientSide) {
-    }
-
-    @Override
     public void beforeClick(VEItemStackHandler handler, int slot, boolean isClientSide) {
         if (isClientSide || slot != MULTITOOL_SLOT) {
             return;
