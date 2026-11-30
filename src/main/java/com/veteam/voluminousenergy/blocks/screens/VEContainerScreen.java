@@ -42,8 +42,9 @@ public abstract class VEContainerScreen<T extends AbstractContainerMenu> extends
 
     @Override
     protected void extractLabels(@NotNull GuiGraphicsExtractor matrixStack, int mouseX, int mouseY) {
-        this.renderables.stream().filter(Renderable -> Renderable instanceof ioMenuButton).forEach(button -> {
-            if (((ioMenuButton) button).shouldIOBeOpen()) {
+        this.renderables.stream().filter(renderable -> renderable instanceof ioMenuButton).forEach(button -> {
+            ioMenuButton menuButton = (ioMenuButton) button;
+            if (menuButton.visible && menuButton.shouldIOBeOpen()) {
                 renderSlotAndTankLabels(matrixStack, mouseX, mouseY);
             }
         });
@@ -98,6 +99,9 @@ public abstract class VEContainerScreen<T extends AbstractContainerMenu> extends
             if (renderable instanceof ioMenuButton menuButton) {
                 menuButton.visible = available;
                 menuButton.active = available;
+                if (!available) {
+                    menuButton.setCycled(false);
+                }
             } else if (!available && renderable instanceof VEIOButton ioButton) {
                 ioButton.toggleRender(false);
             }

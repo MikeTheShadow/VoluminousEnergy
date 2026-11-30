@@ -81,6 +81,10 @@ public class MultiSlotWrapper implements IItemHandlerModifiable {
         return slot >= 0 && slot < getSlots() && managerHashMap.containsKey(slot);
     }
 
+    IItemHandlerModifiable getBackingInventory() {
+        return inventory;
+    }
+
     public void addSlotManager(VESlotManager manager) {
         managerHashMap.put(manager.getSlotNum(), manager);
     }

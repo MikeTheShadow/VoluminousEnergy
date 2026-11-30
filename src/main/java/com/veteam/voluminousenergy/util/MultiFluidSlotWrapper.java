@@ -155,6 +155,33 @@ public class MultiFluidSlotWrapper implements IFluidHandler {
     }
 
     /**
+     * Fills only the given tank without notifying the tile, for transactional adapters that defer
+     * notifications until root commit.
+     */
+    int fillWithoutNotify(int tank, FluidStack resource) {
+        if (!canFill(tank, resource)) {
+            return 0;
+        }
+        return tanks.get(tank).getTank().fill(resource.copy(), FluidAction.EXECUTE);
+    }
+
+    int fillWithoutNotify(FluidStack resource) {
+        for (int tank = 0; tank < tanks.size(); tank++) {
+            if (canFill(tank, resource)) {
+                return fillWithoutNotify(tank, resource);
+            }
+        }
+        return 0;
+    }
+
+    FluidStack drainWithoutNotify(int tank, FluidStack resource) {
+        if (!canDrain(tank, resource)) {
+            return FluidStack.EMPTY;
+        }
+        return tanks.get(tank).getTank().drain(resource.copy(), FluidAction.EXECUTE);
+    }
+
+    /**
      * Replaces the contents of the given tank without any checks, for restoring a snapshot.
      */
     public void setFluidInTank(int tank, FluidStack stack) {
@@ -191,7 +218,7 @@ public class MultiFluidSlotWrapper implements IFluidHandler {
         return Config.ALLOW_EXTRACTION_FROM_INPUT_TANKS.get() || tank.getTankType() == TankType.OUTPUT || tank.getTankType() == TankType.BOTH;
     }
 
-    private void onTanksChanged() {
+    void onTanksChanged() {
         if (tileEntity.getRecipeProcessor() instanceof BasicProcessor basicProcessor) {
             basicProcessor.markRecipeDirty();
         }

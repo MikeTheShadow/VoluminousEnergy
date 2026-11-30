@@ -79,7 +79,10 @@ public abstract class VERecipe implements Recipe<RecipeInput> {
      * Whether the ingredient names an item rather than a tag.
      */
     public boolean namesItem(int id) {
-        return id < this.registryIngredients.size() && !this.registryIngredients.get(id).item().isBlank();
+        return this.registryIngredients != null
+                && id >= 0
+                && id < this.registryIngredients.size()
+                && !this.registryIngredients.get(id).item().isBlank();
     }
 
     @Override
@@ -245,7 +248,7 @@ public abstract class VERecipe implements Recipe<RecipeInput> {
     }
 
     public List<VERecipeCodecs.RegistryIngredient> getRegistryIngredients() {
-        return this.registryIngredients;
+        return this.registryIngredients != null ? this.registryIngredients : List.of();
     }
 
     public void setRegistryIngredients(List<VERecipeCodecs.RegistryIngredient> registryIngredients) {

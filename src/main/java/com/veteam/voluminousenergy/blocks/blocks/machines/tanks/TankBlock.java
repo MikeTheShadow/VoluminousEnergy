@@ -28,14 +28,14 @@ public abstract class TankBlock extends VEFaceableMachineBlock {
     public void appendHoverText(@NotNull ItemStack stack, Item.@NotNull TooltipContext tooltipContext, @NotNull TooltipDisplay tooltipDisplay, @NotNull Consumer<Component> tooltip, @NotNull TooltipFlag flag) {
         SimpleFluidContent content = stack.get(VEDataComponents.FLUID_STACK_DATA);
 
-        if(content == null) {
+        if (content == null || content.isEmpty()) {
             return;
         }
         FluidStack fluid = content.copy();
 
         int tankCapacity = this.getTankCapacity() * 1000;
 
-        if (Config.SHORTEN_ITEM_TOOLTIP_VALUES.get()) {
+        if (Config.VE_CLIENT_CONFIG.isLoaded() && Config.SHORTEN_ITEM_TOOLTIP_VALUES.get()) {
             tooltip.accept(
                     TextUtil.translateString(fluid.getHoverName().getString()).copy()
                             .append(": ")

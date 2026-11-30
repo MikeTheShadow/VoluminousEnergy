@@ -2,7 +2,10 @@ package com.veteam.voluminousenergy.util;
 
 import com.veteam.voluminousenergy.tools.Config;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Consumer;
 
@@ -27,10 +30,27 @@ public class ToolUtil {
         if (increase <= 0) {
             return newDamage;
         }
+        return currentDamage + absorbSolariumDamageAmount(stack, increase);
+    }
+
+    /**
+     * Reduces incoming {@code hurtAndBreak} durability loss by the tool's protective sheath before
+     * vanilla checks whether the stack breaks, skipping absorption for creative-mode holders.
+     */
+    public static int damageSolariumItem(ItemStack stack, int amount, @Nullable LivingEntity entity) {
+        if (amount <= 0 || (entity != null && (entity.hasInfiniteMaterials() || (entity instanceof Player player && player.isCreative())))) {
+            return amount;
+        }
+        return absorbSolariumDamageAmount(stack, amount);
+    }
+
+    private static int absorbSolariumDamageAmount(ItemStack stack, int amount) {
         int sheath = solariumSheath(stack);
-        int absorbed = Math.min(sheath, increase);
-        stack.set(VEDataComponents.SOLARIUM_DURABILITY_BONUS, sheath - absorbed);
-        return newDamage - absorbed;
+        int absorbed = Math.min(sheath, amount);
+        if (absorbed > 0 || !stack.has(VEDataComponents.SOLARIUM_DURABILITY_BONUS)) {
+            stack.set(VEDataComponents.SOLARIUM_DURABILITY_BONUS, sheath - absorbed);
+        }
+        return amount - absorbed;
     }
 
     private static int solariumSheath(ItemStack stack) {

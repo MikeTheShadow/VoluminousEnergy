@@ -33,7 +33,7 @@ public class PumpTileProcessor implements AbstractRecipeProcessor {
     @Override
     public void tick(VETileEntity tile) {
         Level level = tile.getLevel();
-        if (tile.getBlockPos().getY() + lY <= level.getMinY()) {
+        if (tile.getBlockPos().getY() + lY < level.getMinY()) {
             tile.setLit(false);
             return;
         }
@@ -84,8 +84,9 @@ public class PumpTileProcessor implements AbstractRecipeProcessor {
             this.lY = saved.y();
             this.lZ = saved.z();
         } else {
-            FluidState below = level.getFluidState(tile.getBlockPos().below());
-            if (!below.isSource()) {
+            BlockState belowState = level.getBlockState(tile.getBlockPos().below());
+            FluidState below = belowState.getFluidState();
+            if (!(belowState.getBlock() instanceof LiquidBlock) || !below.isSource()) {
                 return false;
             }
             this.pumpingFluid = below.getType();
@@ -107,6 +108,7 @@ public class PumpTileProcessor implements AbstractRecipeProcessor {
             lX = -22;
             lZ = -22;
         } else {
+            lY--;
             return false;
         }
         return pumpAt(tile, level, tile.getBlockPos().offset(lX, lY, lZ));

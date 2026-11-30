@@ -140,6 +140,9 @@ public abstract class VEContainer extends AbstractContainerMenu {
     }
 
     public int powerScreen(int px) {
+        if (tileEntity.getEnergy() == null) {
+            return 0;
+        }
         int max = tileEntity.getEnergy().getMaxEnergyStored();
         if (max <= 0) {
             return 0;

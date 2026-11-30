@@ -82,6 +82,10 @@ public class FluidTests {
         tests.add(GameTestDefinition.of("fluid_fuming_acid_spares_fire_immune", TICKS, FluidTests::fumingAcidSparesFireImmune));
         tests.add(GameTestDefinition.of("fluid_mercury_poison_disabled_by_config", TICKS, FluidTests::mercuryPoisonDisabledByConfig));
         tests.add(GameTestDefinition.of("fluid_zombie_paths_around_acid", TICKS, FluidTests::zombiePathsAroundAcid));
+        tests.add(GameTestDefinition.of("fluid_red_fuming_acid_kills_unresisted_mob_with_acid", TICKS, FluidTests::redFumingAcidKillsUnresistedMobWithAcid));
+        tests.add(GameTestDefinition.of("fluid_fuming_acid_short_and_zero_fire_duration", TICKS, FluidTests::fumingAcidShortAndZeroFireDuration));
+        tests.add(GameTestDefinition.of("fluid_blaze_takes_acid_damage_in_wfna", TICKS, FluidTests::blazeTakesAcidDamageInWfna));
+        tests.add(GameTestDefinition.of("fluid_mercury_preserves_higher_poison", TICKS, FluidTests::mercuryPreservesHigherPoison));
     }
 
     private record FluidValues(String name, Supplier<FluidType> type, int density, int viscosity) {
@@ -377,25 +381,102 @@ public class FluidTests {
     }
 
     /**
-     * A zombie heading across a strip of Sulfuric Acid with a dry way around it takes the dry way.
+     * A Pig without Fire Resistance standing in Red Fuming Nitric Acid dies to
+     * {@code voluminousenergy:acid} with the acid death message rather than vanilla {@code onFire}.
+     */
+    private static void redFumingAcidKillsUnresistedMobWithAcid(GameTestHelper helper) {
+        fillShaft(helper, VEFluids.FLOWING_RFNA_BLOCK_REG, 1);
+        Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, SHAFT);
+        helper.runAfterDelay(35, () -> {
+            helper.assertFalse(pig.isAlive(), "the Pig survived 35 ticks in Red Fuming Nitric Acid with health " + pig.getHealth());
+            assertLastDamage(helper, pig, VEDamageTypes.ACID);
+            assertDeathMessage(helper, pig, "death.attack.voluminousenergy.acid");
+            GameTestLog.pass(helper, "fluid_red_fuming_acid_kills_unresisted_mob_with_acid", "");
+        });
+    }
+
+    /**
+     * When {@code Acid Fire Duration} is 0, fuming acid deals acid damage without igniting or
+     * resetting fire-immunity grace ticks; when set below 20 (such as 10), it still ignites cleanly.
+     */
+    private static void fumingAcidShortAndZeroFireDuration(GameTestHelper helper) {
+        LiquidBlock rfna = VEFluids.FLOWING_RFNA_BLOCK_REG.get();
+        BlockPos absPos = helper.absolutePos(SHAFT);
+        int previous = Config.ACID_FIRE_DURATION.get();
+        try {
+            Pig zeroPig = helper.spawnWithNoFreeWill(EntityType.PIG, SHAFT);
+            zeroPig.setRemainingFireTicks(-20);
+            Config.ACID_FIRE_DURATION.set(0);
+            rfna.defaultBlockState().entityInside(helper.getLevel(), absPos, zeroPig, InsideBlockEffectApplier.NOOP, true);
+            helper.assertTrue(zeroPig.getHealth() < zeroPig.getMaxHealth(), "Pig took no acid damage with fire duration 0");
+            helper.assertValueEqual(zeroPig.getRemainingFireTicks(), -20, "fire ticks altered when fire duration is 0");
+
+            Pig shortPig = helper.spawnWithNoFreeWill(EntityType.PIG, SHAFT);
+            Config.ACID_FIRE_DURATION.set(10);
+            rfna.defaultBlockState().entityInside(helper.getLevel(), absPos, shortPig, InsideBlockEffectApplier.NOOP, true);
+            int fireTicks = shortPig.getRemainingFireTicks();
+            helper.assertTrue(fireTicks > 0 && fireTicks <= 10, "short fire duration 10 produced " + fireTicks + " fire ticks");
+        } finally {
+            Config.ACID_FIRE_DURATION.set(previous);
+        }
+        GameTestLog.pass(helper, "fluid_fuming_acid_short_and_zero_fire_duration", "");
+    }
+
+    /**
+     * A Blaze in White Fuming Nitric Acid takes acid damage despite fire immunity and is not ignited.
+     */
+    private static void blazeTakesAcidDamageInWfna(GameTestHelper helper) {
+        fillShaft(helper, VEFluids.FLOWING_WFNA_BLOCK_REG, 1);
+        Blaze blaze = helper.spawnWithNoFreeWill(EntityType.BLAZE, SHAFT);
+        helper.runAfterDelay(5, () -> {
+            helper.assertTrue(blaze.getHealth() < blaze.getMaxHealth(), "Blaze took no acid damage in WFNA");
+            assertLastDamage(helper, blaze, VEDamageTypes.ACID);
+            helper.assertTrue(blaze.getRemainingFireTicks() <= 0, "Blaze was set on fire in WFNA");
+            GameTestLog.pass(helper, "fluid_blaze_takes_acid_damage_in_wfna", "");
+        });
+    }
+
+    /**
+     * Mercury does not downgrade an entity's existing Poison II effect to Poison I.
+     */
+    private static void mercuryPreservesHigherPoison(GameTestHelper helper) {
+        Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, SHAFT);
+        pig.addEffect(new MobEffectInstance(MobEffects.POISON, 200, 1));
+        VEFluids.FLOWING_MERCURY_BLOCK_REG.get().defaultBlockState()
+                .entityInside(helper.getLevel(), helper.absolutePos(SHAFT), pig, InsideBlockEffectApplier.NOOP, true);
+        MobEffectInstance poison = pig.getEffect(MobEffects.POISON);
+        helper.assertTrue(poison != null && poison.getAmplifier() == 1,
+                "Mercury downgraded Poison II to " + poison);
+        GameTestLog.pass(helper, "fluid_mercury_preserves_higher_poison", "");
+    }
+
+    /**
+     * A zombie heading across a recessed trough of Sulfuric Acid with a dry walkway around it takes
+     * the dry walkway.
      */
     private static void zombiePathsAroundAcid(GameTestHelper helper) {
         for (int x = 0; x < 5; x++) {
             for (int z = 0; z < 5; z++) {
                 helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
-                helper.setBlock(new BlockPos(x, 1, z), x == 2 && z < 4 ? VEFluids.FLOWING_SULFURIC_ACID_BLOCK_REG.get().defaultBlockState() : Blocks.AIR.defaultBlockState());
+                boolean inTrough = x == 2 && z < 4;
+                helper.setBlock(new BlockPos(x, 1, z), inTrough
+                        ? VEFluids.FLOWING_SULFURIC_ACID_BLOCK_REG.get().defaultBlockState()
+                        : Blocks.STONE.defaultBlockState());
+                helper.setBlock(new BlockPos(x, 2, z), Blocks.AIR.defaultBlockState());
             }
         }
-        Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(0, 1, 0));
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
         zombie.setInvulnerable(true);
 
         // Ground navigation plans only once the zombie stands on the floor.
         helper.runAfterDelay(2, () -> {
-            Path path = zombie.getNavigation().createPath(helper.absolutePos(new BlockPos(4, 1, 0)), 0);
+            Path path = zombie.getNavigation().createPath(helper.absolutePos(new BlockPos(4, 2, 0)), 0);
             helper.assertTrue(path != null && path.canReach(), "the zombie found no way across");
             for (int index = 0; index < path.getNodeCount(); index++) {
                 BlockPos node = path.getNodePos(index);
-                helper.assertFalse(helper.getLevel().getBlockState(node).is(VEFluids.FLOWING_SULFURIC_ACID_BLOCK_REG.get()), "the zombie's path goes through acid at " + node);
+                helper.assertFalse(helper.getLevel().getBlockState(node).is(VEFluids.FLOWING_SULFURIC_ACID_BLOCK_REG.get())
+                        || helper.getLevel().getBlockState(node.below()).is(VEFluids.FLOWING_SULFURIC_ACID_BLOCK_REG.get()),
+                        "the zombie's path crosses acid at " + node);
             }
             GameTestLog.pass(helper, "fluid_zombie_paths_around_acid", "nodes=" + path.getNodeCount());
         });
