@@ -1,6 +1,7 @@
 package com.veteam.voluminousenergy.events;
 
 import com.veteam.voluminousenergy.VoluminousEnergy;
+import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
 import com.veteam.voluminousenergy.client.renderers.fluid.GaseousFluidRenderer;
 import com.veteam.voluminousenergy.fluids.*;
 import com.veteam.voluminousenergy.items.tools.multitool.Multitool;
@@ -21,6 +22,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;
 import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
@@ -47,6 +49,11 @@ public class VEClientSideListener {
     }
 
     @SubscribeEvent
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        VETileEntity.setOnLaserRemoved(VEClientSide::stopLaserSounds);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onPlaySound(PlaySoundEvent event) {
         if (event.getSound() != null) {
             VEClientSide.trackLaserSound(event.getSound());

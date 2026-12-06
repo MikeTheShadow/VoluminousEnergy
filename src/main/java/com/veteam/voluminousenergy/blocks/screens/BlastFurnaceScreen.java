@@ -83,7 +83,7 @@ public class BlastFurnaceScreen extends VEContainerScreen<VEContainer> {
     /**
      * Whether the multiblock is complete. While it is not, the screen shows only its warning banner.
      */
-    private boolean isStructureValid() {
+    public boolean isStructureValid() {
         return tileEntity.getRecipeProcessor() instanceof MultiBlockRecipeProcessor processor && processor.isMultiBlockValid(tileEntity);
     }
 

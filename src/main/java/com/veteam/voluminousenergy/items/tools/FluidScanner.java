@@ -86,34 +86,50 @@ public class FluidScanner extends Item {
             }
 
             PlayerInvWrapper inventory = new PlayerInvWrapper(player.getInventory());
-            int freeSlot = player.getInventory().getFreeSlot();
-
-            if (freeSlot == -1) {
-                player.sendSystemMessage(TextUtil.translateString(ChatFormatting.RED, "text.voluminousenergy.rfid.inventory_full"));
-                return InteractionResult.SUCCESS_SERVER;
-            } else {
-                for (int slot = 0; slot < inventory.getSlots(); slot++) {
-                    ItemStack itemStack = inventory.getStackInSlot(slot);
-                    if (itemStack.getItem() instanceof RFIDChip) {
-
-                        ChunkFluidData data = itemStack.get(VEDataComponents.CHUNK_FLUID_DATA);
-
-                        if (data == null) {
-                            itemStack.setCount(itemStack.getCount() - 1);
-                            ItemStack dataStack = new ItemStack(VEItems.RFID_CHIP.get(), 1);
-                            data = new ChunkFluidData(chunkAccess.getPos().x(),
-                                    chunkAccess.getPos().z(), chipFluids(chunkFluid));
-                            dataStack.set(VEDataComponents.CHUNK_FLUID_DATA, data);
-                            inventory.insertItem(freeSlot, dataStack, false);
-                            player.sendSystemMessage(TextUtil.translateString(ChatFormatting.GREEN, "text.voluminousenergy.rfid.write_success"));
-                        } else {
-                            continue;
-                        }
-                        return InteractionResult.SUCCESS_SERVER;
-                    }
+            int blankSlot = -1;
+            for (int slot = 0; slot < inventory.getSlots(); slot++) {
+                ItemStack itemStack = inventory.getStackInSlot(slot);
+                if (itemStack.getItem() instanceof RFIDChip && itemStack.get(VEDataComponents.CHUNK_FLUID_DATA) == null) {
+                    blankSlot = slot;
+                    break;
                 }
             }
-            player.sendSystemMessage(TextUtil.translateString(ChatFormatting.RED, "text.voluminousenergy.fluid_scanner.needs_empty_rfid"));
+            if (blankSlot == -1) {
+                player.sendSystemMessage(TextUtil.translateString(ChatFormatting.RED, "text.voluminousenergy.fluid_scanner.needs_empty_rfid"));
+                return InteractionResult.SUCCESS_SERVER;
+            }
+
+            ItemStack blankStack = inventory.getStackInSlot(blankSlot);
+            ItemStack dataStack = new ItemStack(VEItems.RFID_CHIP.get(), 1);
+            ChunkFluidData data = new ChunkFluidData(chunkAccess.getPos().x(),
+                    chunkAccess.getPos().z(), chipFluids(chunkFluid));
+            dataStack.set(VEDataComponents.CHUNK_FLUID_DATA, data);
+
+            if (blankStack.getCount() == 1) {
+                inventory.setStackInSlot(blankSlot, dataStack);
+                player.sendSystemMessage(TextUtil.translateString(ChatFormatting.GREEN, "text.voluminousenergy.rfid.write_success"));
+                return InteractionResult.SUCCESS_SERVER;
+            }
+
+            int targetSlot = -1;
+            for (int slot = 0; slot < player.getInventory().getNonEquipmentItems().size(); slot++) {
+                ItemStack existing = player.getInventory().getNonEquipmentItems().get(slot);
+                if (ItemStack.isSameItemSameComponents(existing, dataStack) && existing.getCount() < existing.getMaxStackSize()) {
+                    targetSlot = slot;
+                    break;
+                }
+            }
+            if (targetSlot == -1) {
+                targetSlot = player.getInventory().getFreeSlot();
+            }
+            if (targetSlot == -1) {
+                player.sendSystemMessage(TextUtil.translateString(ChatFormatting.RED, "text.voluminousenergy.rfid.inventory_full"));
+                return InteractionResult.SUCCESS_SERVER;
+            }
+
+            blankStack.shrink(1);
+            inventory.insertItem(targetSlot, dataStack, false);
+            player.sendSystemMessage(TextUtil.translateString(ChatFormatting.GREEN, "text.voluminousenergy.rfid.write_success"));
             return InteractionResult.SUCCESS_SERVER;
         }
 

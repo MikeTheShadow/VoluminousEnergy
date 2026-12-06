@@ -15,6 +15,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUtils;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
@@ -41,29 +42,33 @@ public class AmmoniumNitrateBucket extends BucketItem {
         BlockPos blockpos = context.getClickedPos();
         BlockPos blockpos1 = blockpos.relative(context.getClickedFace());
         BlockState initialState = level.getBlockState(blockpos);
-        if (applyFert(context.getItemInHand(), level, blockpos, context.getPlayer())) {
+        ItemStack held = context.getItemInHand();
+        int beforeCount = held.getCount();
+        if (applyFertInternal(held, level, blockpos, context.getPlayer(), false)) {
             if (!level.isClientSide()) {
                 level.levelEvent(1505, blockpos, 0);
             }
 
-            if (!isGroundedSapling(initialState)) {
-                applyFert(context.getItemInHand(), level, blockpos, context.getPlayer());
+            if (!isGroundedSapling(initialState) && held.getCount() == beforeCount) {
+                applyFertInternal(held, level, blockpos, context.getPlayer(), false);
                 if (!level.isClientSide()) {
                     level.levelEvent(1505, blockpos, 0);
                 }
             }
 
-            returnBucket(context);
+            if (held.getCount() == beforeCount) {
+                consumeAndReturnBucket(context);
+            }
             return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER);
         } else {
             BlockState blockstate = level.getBlockState(blockpos);
             boolean flag = blockstate.isFaceSturdy(level, blockpos, context.getClickedFace());
-            if (flag && growWaterPlant(context.getItemInHand(), level, blockpos1, context.getClickedFace())) {
+            if (flag && growWaterPlant(held, level, blockpos1, context.getClickedFace())) {
                 if (!level.isClientSide()) {
                     level.levelEvent(1505, blockpos1, 0);
                 }
 
-                returnBucket(context);
+                consumeAndReturnBucket(context);
                 return (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER);
             } else {
                 return super.useOn(context);
@@ -72,18 +77,21 @@ public class AmmoniumNitrateBucket extends BucketItem {
     }
 
     /**
-     * Gives back what using up the bucket's contents leaves: an empty bucket, or in Creative the full
-     * bucket the use took.
+     * Replaces the used bucket in the active hand with an empty bucket in Survival, or leaves it
+     * intact in Creative.
      */
-    private static void returnBucket(UseOnContext context) {
-        if (context.getPlayer() == null || context.getLevel().isClientSide()) {
+    private static void consumeAndReturnBucket(UseOnContext context) {
+        if (context.getLevel().isClientSide()) {
             return;
         }
-        if (context.getPlayer().isCreative()) {
-            context.getPlayer().getInventory().placeItemBackInInventory(new ItemStack(VEFluids.AMMONIUM_NITRATE_SOLUTION_BUCKET_REG.get()));
-        } else {
-            context.getPlayer().getInventory().placeItemBackInInventory(new ItemStack(Items.BUCKET));
+        Player player = context.getPlayer();
+        ItemStack held = context.getItemInHand();
+        if (player == null) {
+            held.shrink(1);
+            return;
         }
+        ItemStack result = ItemUtils.createFilledResult(held, player, new ItemStack(Items.BUCKET));
+        player.setItemInHand(context.getHand(), result);
     }
 
     private static boolean isGroundedSapling(BlockState state) {
@@ -95,12 +103,21 @@ public class AmmoniumNitrateBucket extends BucketItem {
 
     // Derived from applyBonemeal
     public static boolean applyFert(ItemStack itemStack, Level level, BlockPos pos, Player player) {
+        return applyFertInternal(itemStack, level, pos, player, true);
+    }
+
+    private static boolean applyFertInternal(ItemStack itemStack, Level level, BlockPos pos, Player player, boolean consumeStack) {
         BlockState blockstate = level.getBlockState(pos);
         var event = EventHooks.fireBonemealEvent(player, level, pos, blockstate, itemStack);
         if (event.isCanceled()) return event.isSuccessful();
         if (blockstate.getBlock() instanceof BonemealableBlock) {
             Block block = blockstate.getBlock();
             BonemealableBlock bonemealableblock = (BonemealableBlock) blockstate.getBlock();
+            // SaplingBlock.isValidBonemealTarget returns false on clients in 26.1+, which would
+            // let BucketItem.use place fluid beside the grown tree if useOn returned PASS.
+            if (level.isClientSide() && isGroundedSapling(blockstate)) {
+                return true;
+            }
             if (bonemealableblock.isValidBonemealTarget(level, pos, blockstate)) {
                 if (level instanceof ServerLevel serverLevel) {
                     if (isGroundedSapling(blockstate)) {
@@ -108,12 +125,12 @@ public class AmmoniumNitrateBucket extends BucketItem {
                                 ? blockstate.setValue(BlockStateProperties.STAGE, 1)
                                 : blockstate;
                         growSapling(serverLevel, pos, readyState, (SaplingBlock) block);
-                        itemStack.shrink(1);
                     } else {
                         if (bonemealableblock.isBonemealSuccess(level, level.getRandom(), pos, blockstate)) {
                             bonemealableblock.performBonemeal(serverLevel, level.getRandom(), pos, blockstate);
                         }
-
+                    }
+                    if (consumeStack) {
                         itemStack.shrink(1);
                     }
                 }
@@ -147,9 +164,6 @@ public class AmmoniumNitrateBucket extends BucketItem {
         }
 
         saplingBlock.advanceTree(level, pos, state, new FirstFloatZeroRandomSource(level.getRandom()));
-        if (level.getBlockState(pos).is(saplingBlock)) {
-            saplingBlock.advanceTree(level, pos, state, level.getRandom());
-        }
     }
 
     @Nullable
@@ -326,7 +340,6 @@ public class AmmoniumNitrateBucket extends BucketItem {
                     }
                 }
 
-                itemStack.shrink(1);
                 return true;
             }
         } else {

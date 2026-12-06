@@ -33,12 +33,12 @@ public class PumpTileProcessor implements AbstractRecipeProcessor {
     @Override
     public void tick(VETileEntity tile) {
         Level level = tile.getLevel();
-        if (tile.getBlockPos().getY() + lY < level.getMinY()) {
+        if (!init && !start(tile, level)) {
             tile.setLit(false);
             return;
         }
 
-        if (!init && !start(tile, level)) {
+        if (tile.getBlockPos().getY() + lY < level.getMinY()) {
             tile.setLit(false);
             return;
         }
@@ -48,12 +48,19 @@ public class PumpTileProcessor implements AbstractRecipeProcessor {
             return;
         }
         VERelationalTank fluidTank = tile.getRelationalTank(0);
+        FluidStack currentTankFluid = fluidTank.getTank().getFluid();
+        boolean tankCanAccept = fluidTank.getTank().getFluidAmount() + 1000 <= DEFAULT_TANK_CAPACITY
+                && (currentTankFluid.isEmpty() || pumpingFluid.isSame(currentTankFluid.getFluid()));
 
-        if (fluidTank.getTank().getFluidAmount() + 1000 <= DEFAULT_TANK_CAPACITY) {
+        if (tankCanAccept) {
             tile.setLit(true);
             for (int i = 0; i < Config.PUMP_CHECK_CYCLES_PER_TICK.get(); i++) {
                 if (fluidPumpMethod(tile)) {
                     tile.consumeEnergy();
+                    break;
+                }
+                if (tile.getBlockPos().getY() + lY < level.getMinY()) {
+                    tile.setLit(false);
                     break;
                 }
             }
@@ -109,6 +116,7 @@ public class PumpTileProcessor implements AbstractRecipeProcessor {
             lZ = -22;
         } else {
             lY--;
+            tile.setData(VEAttachments.FLUID_PUMP, new FluidPumpData(lX, lY, lZ, pumpingFluid));
             return false;
         }
         return pumpAt(tile, level, tile.getBlockPos().offset(lX, lY, lZ));
@@ -119,6 +127,9 @@ public class PumpTileProcessor implements AbstractRecipeProcessor {
      * their water would replace the whole block.
      */
     private boolean pumpAt(VETileEntity tile, Level level, BlockPos checkPos) {
+        if (!level.isLoaded(checkPos)) {
+            return false;
+        }
         BlockState state = level.getBlockState(checkPos);
         FluidState fluidState = state.getFluidState();
         if (!(state.getBlock() instanceof LiquidBlock) || !fluidState.isSource() || !pumpingFluid.isSame(fluidState.getType())) {

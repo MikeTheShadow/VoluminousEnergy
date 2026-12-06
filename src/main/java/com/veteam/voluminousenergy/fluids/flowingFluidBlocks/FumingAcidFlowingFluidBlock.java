@@ -29,10 +29,16 @@ public class FumingAcidFlowingFluidBlock extends AcidFlowingFluidBlock {
         }
         // Keep fire ticks off multiples of 20 while inside the acid so Entity.baseTick() does not
         // deal onFire damage on the tick invulnerability expires and replace the acid death message.
-        int targetTicks = duration % REFRESH_MARGIN_TICKS == 0 ? duration - 1 : duration;
+        int targetTicks = duration % REFRESH_MARGIN_TICKS == 0
+                ? (duration == REFRESH_MARGIN_TICKS ? duration + 1 : duration - 1)
+                : duration;
         int current = entityIn.getRemainingFireTicks();
-        if (current < targetTicks && (current <= 0 || current % REFRESH_MARGIN_TICKS == 0
-                || current <= targetTicks - REFRESH_MARGIN_TICKS)) {
+        if (current >= targetTicks) {
+            if (current % REFRESH_MARGIN_TICKS == 0) {
+                entityIn.setRemainingFireTicks(current - 1);
+            }
+        } else if (current <= 0 || current % REFRESH_MARGIN_TICKS == 0
+                || current <= targetTicks - REFRESH_MARGIN_TICKS) {
             entityIn.setRemainingFireTicks(targetTicks);
         }
     }

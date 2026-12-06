@@ -59,6 +59,10 @@ public class BlockTests {
         helper.assertTrue(upperState.getFluidState().isEmpty(), "the upper half holds " + upperState.getFluidState());
         helper.assertFalse(((LiquidBlockContainer) upperState.getBlock()).canPlaceLiquid(player, helper.getLevel(), absUpper, upperState, Fluids.WATER),
                 "the upper half accepted waterlogging");
+        helper.assertFalse(((LiquidBlockContainer) upperState.getBlock()).placeLiquid(helper.getLevel(), absUpper, upperState, Fluids.WATER.getSource(false)),
+                "the upper half allowed direct placeLiquid");
+        helper.assertTrue(helper.getBlockState(upper).getFluidState().isEmpty(),
+                "placeLiquid waterlogged the upper half");
         ItemStack scooped = ((BucketPickup) upperState.getBlock()).pickupBlock(player,
                 helper.getLevel(), absUpper, upperState);
         helper.assertTrue(scooped.isEmpty(), "the upper half gave " + scooped);

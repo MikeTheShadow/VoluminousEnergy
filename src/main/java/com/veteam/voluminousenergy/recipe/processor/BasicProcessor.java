@@ -149,8 +149,10 @@ public class BasicProcessor implements AbstractRecipeProcessor {
 
         CounterLength newLength = new CounterLength(length, length);
         CounterLength oldLength = tile.getData(VEAttachments.COUNTER_LENGTH);
-        if (selectedRecipe != recipe || oldLength.counter() == 0) {
-            selectedRecipe = recipe;
+        boolean recipeChanged = selectedRecipe != null && selectedRecipe != recipe;
+        selectedRecipe = recipe;
+        if (recipeChanged || oldLength.counter() <= 0 || oldLength.length() <= 0) {
+            // Keep newLength for a new or restarted craft.
         } else if (oldLength.length() == newLength.length()) {
             newLength = oldLength;
         } else {
