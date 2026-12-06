@@ -5,9 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.veteam.voluminousenergy.VoluminousEnergy;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
-import com.veteam.voluminousenergy.sounds.VESounds;
 import com.veteam.voluminousenergy.util.VEAttachments;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -17,11 +15,9 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.entity.BeaconBeamOwner;
 import net.minecraft.world.phys.AABB;
@@ -85,10 +81,6 @@ public class LaserBlockEntityRenderer implements BlockEntityRenderer<VETileEntit
             height = 1;
         }
         final int height1 = height;
-        SoundManager manager = Minecraft.getInstance().getSoundManager();
-        if (buildTick == 0) {
-            manager.stop(VESounds.ENERGY_BEAM_ACTIVATE.location(), SoundSource.BLOCKS);
-        }
 
         float static02F = 0.2F;
         float static10F = 1.0F;
@@ -195,9 +187,14 @@ public class LaserBlockEntityRenderer implements BlockEntityRenderer<VETileEntit
         return true;
     }
 
+    /**
+     * Measures the view distance horizontally, as vanilla does for beacon beams, so the beam stays drawn
+     * for players far above or below the laser.
+     */
     @Override
-    public boolean shouldRender(@NotNull VETileEntity veTileEntity, @NotNull Vec3 vec3) {
-        return true;
+    public boolean shouldRender(@NotNull VETileEntity veTileEntity, @NotNull Vec3 cameraPos) {
+        return Vec3.atCenterOf(veTileEntity.getBlockPos()).multiply(1.0, 0.0, 1.0)
+                .closerThan(cameraPos.multiply(1.0, 0.0, 1.0), this.getViewDistance());
     }
 
     private static void renderPart(PoseStack.Pose pose, VertexConsumer vertexConsumer, float beaconColorR, float beaconColorG, float beaconColorB, float static0P3F, int totalHeight, float height, float f6, float f7, float nfloat1, float f8, float nfloat2, float nfloat3, float nfloat4, float nfloat5, float f16, float f15) {

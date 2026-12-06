@@ -6,6 +6,7 @@ import com.veteam.voluminousenergy.util.records.BlastFurnaceData;
 import com.veteam.voluminousenergy.util.records.CounterLength;
 import com.veteam.voluminousenergy.util.records.FluidPumpData;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
@@ -21,7 +22,7 @@ public class VEAttachments {
 
     public static final Supplier<AttachmentType<FluidPumpData>> FLUID_PUMP = ATTACHMENT_TYPE_DEFERRED_REGISTER.register(
             "fluid_pump_data", () -> AttachmentType.builder((iAttachmentHolder)
-                    -> new FluidPumpData(1,1,1,null)).serialize(FLUID_PUMP_DATA_CODEC.fieldOf("value")).build());
+                    -> new FluidPumpData(0, 0, 0, Fluids.EMPTY)).serialize(FLUID_PUMP_DATA_CODEC.fieldOf("value")).build());
 
     public static final Supplier<AttachmentType<Integer>> SOUND_TICK = ATTACHMENT_TYPE_DEFERRED_REGISTER.register(
             "sound_tick", () -> AttachmentType.builder((iAttachmentHolder)

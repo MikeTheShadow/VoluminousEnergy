@@ -1,5 +1,6 @@
 package com.veteam.voluminousenergy.util;
 
+import com.veteam.voluminousenergy.blocks.tiles.inventory.VEItemStackHandler;
 import com.veteam.voluminousenergy.tools.energy.VEEnergyStorage;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -12,6 +13,7 @@ import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -78,7 +80,7 @@ public class CapabilityAdapters {
             int inserted = amount - remainder.getCount();
             if (inserted > 0) {
                 updateSnapshots(transaction);
-                itemHandler.insertItem(index, resource.toStack(inserted), false);
+                runSilently(() -> itemHandler.insertItem(index, resource.toStack(inserted), false));
             }
             return inserted;
         }
@@ -92,7 +94,7 @@ public class CapabilityAdapters {
             int extracted = itemHandler.extractItem(index, amount, true).getCount();
             if (extracted > 0) {
                 updateSnapshots(transaction);
-                itemHandler.extractItem(index, extracted, false);
+                runSilently(() -> itemHandler.extractItem(index, extracted, false));
             }
             return extracted;
         }
@@ -109,11 +111,49 @@ public class CapabilityAdapters {
         // Only changed slots are written back, since side wrappers report slots they do not expose as empty.
         @Override
         protected void revertToSnapshot(List<ItemStack> snapshot) {
-            for (int slot = 0; slot < snapshot.size(); slot++) {
-                if (!ItemStack.matches(itemHandler.getStackInSlot(slot), snapshot.get(slot))) {
-                    itemHandler.setStackInSlot(slot, snapshot.get(slot));
+            runSilently(() -> {
+                for (int slot = 0; slot < snapshot.size(); slot++) {
+                    if (!ItemStack.matches(itemHandler.getStackInSlot(slot), snapshot.get(slot))) {
+                        itemHandler.setStackInSlot(slot, snapshot.get(slot));
+                    }
+                }
+            });
+        }
+
+        @Override
+        protected void onRootCommit(List<ItemStack> originalState) {
+            VEItemStackHandler veHandler = findVeHandler();
+            if (veHandler == null) {
+                return;
+            }
+            for (int slot = 0; slot < originalState.size(); slot++) {
+                if (!ItemStack.matches(itemHandler.getStackInSlot(slot), originalState.get(slot))) {
+                    veHandler.onStackChangedInPlace(slot);
                 }
             }
+        }
+
+        private void runSilently(Runnable action) {
+            VEItemStackHandler veHandler = findVeHandler();
+            if (veHandler == null) {
+                action.run();
+                return;
+            }
+            veHandler.setSuppressNotifications(true);
+            try {
+                action.run();
+            } finally {
+                veHandler.setSuppressNotifications(false);
+            }
+        }
+
+        @Nullable
+        private VEItemStackHandler findVeHandler() {
+            IItemHandlerModifiable current = itemHandler;
+            if (current instanceof MultiSlotWrapper wrapper) {
+                current = wrapper.getBackingInventory();
+            }
+            return current instanceof VEItemStackHandler veHandler ? veHandler : null;
         }
     }
 
@@ -205,7 +245,7 @@ public class CapabilityAdapters {
             int filled = fluidHandler.fill(index, resource.toStack(amount), IFluidHandler.FluidAction.SIMULATE);
             if (filled > 0) {
                 updateSnapshots(transaction);
-                fluidHandler.fill(index, resource.toStack(filled), IFluidHandler.FluidAction.EXECUTE);
+                fluidHandler.fillWithoutNotify(index, resource.toStack(filled));
             }
             return filled;
         }
@@ -220,7 +260,7 @@ public class CapabilityAdapters {
             int filled = fluidHandler.fill(resource.toStack(amount), IFluidHandler.FluidAction.SIMULATE);
             if (filled > 0) {
                 updateSnapshots(transaction);
-                fluidHandler.fill(resource.toStack(filled), IFluidHandler.FluidAction.EXECUTE);
+                fluidHandler.fillWithoutNotify(resource.toStack(filled));
             }
             return filled;
         }
@@ -231,7 +271,7 @@ public class CapabilityAdapters {
             int drained = fluidHandler.drain(index, resource.toStack(amount), IFluidHandler.FluidAction.SIMULATE).getAmount();
             if (drained > 0) {
                 updateSnapshots(transaction);
-                fluidHandler.drain(index, resource.toStack(drained), IFluidHandler.FluidAction.EXECUTE);
+                fluidHandler.drainWithoutNotify(index, resource.toStack(drained));
             }
             return drained;
         }
@@ -250,6 +290,16 @@ public class CapabilityAdapters {
             for (int tank = 0; tank < snapshot.size(); tank++) {
                 if (!FluidStack.matches(fluidHandler.getFluidInTank(tank), snapshot.get(tank))) {
                     fluidHandler.setFluidInTank(tank, snapshot.get(tank));
+                }
+            }
+        }
+
+        @Override
+        protected void onRootCommit(List<FluidStack> originalState) {
+            for (int tank = 0; tank < originalState.size(); tank++) {
+                if (!FluidStack.matches(fluidHandler.getFluidInTank(tank), originalState.get(tank))) {
+                    fluidHandler.onTanksChanged();
+                    return;
                 }
             }
         }

@@ -1,9 +1,7 @@
 package com.veteam.voluminousenergy.blocks.containers;
 
-import com.veteam.voluminousenergy.VoluminousEnergy;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
 import com.veteam.voluminousenergy.tools.energy.VEEnergyStorage;
-import com.veteam.voluminousenergy.util.RegistryLookups;
 import com.veteam.voluminousenergy.util.TagUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Inventory;
@@ -32,6 +30,8 @@ public abstract class VEContainer extends AbstractContainerMenu {
     ContainerLevelAccess access;
     Level world;
 
+    private int machineSlotCount;
+
     protected VEContainer(@Nullable MenuType<?> menuType, int id, Level world, BlockPos pos, Inventory inventory,
             Player player, Block block) {
         super(menuType, id);
@@ -46,6 +46,7 @@ public abstract class VEContainer extends AbstractContainerMenu {
         if (tileEntity.getInventory() != null) {
             this.addSlotsToGUI(tileEntity.getInventory());
         }
+        this.machineSlotCount = this.slots.size();
 
         // layout player inventory slots here
         layoutPlayerInventorySlots();
@@ -139,24 +140,27 @@ public abstract class VEContainer extends AbstractContainerMenu {
     }
 
     public int powerScreen(int px) {
-        int stored = tileEntity.getEnergy().getEnergyStored();
+        if (tileEntity.getEnergy() == null) {
+            return 0;
+        }
         int max = tileEntity.getEnergy().getMaxEnergyStored();
-        return (((stored * 100 / max * 100) / 100) * px) / 100;
+        if (max <= 0) {
+            return 0;
+        }
+        return (int) ((long) tileEntity.getEnergy().getEnergyStored() * px / max);
     }
 
     public void setTileEntity(VETileEntity tileEntity) {
         this.tileEntity = tileEntity;
     }
 
+    /**
+     * The menu index of the machine's upgrade slot, or -1 when the machine has none.
+     */
     public int getUpgradeSlotId() {
         VEEnergyStorage storage = this.tileEntity.getEnergy();
-        if (storage != null) {
-            return storage.getUpgradeSlotId();
-        }
-        VoluminousEnergy.LOGGER.error(
-                "A container called getUpgradeSlotId when tile doesn't support upgrade slots! Offending tile is: "
-                        + RegistryLookups.getBlockEntityTypeKey(tileEntity.getType()));
-        return 0;
+        int upgradeSlotId = storage == null ? -1 : storage.getUpgradeSlotId();
+        return upgradeSlotId < machineSlotCount ? upgradeSlotId : -1;
     }
 
     @Nonnull
@@ -165,29 +169,30 @@ public abstract class VEContainer extends AbstractContainerMenu {
         ItemStack returnStack = ItemStack.EMPTY;
         final Slot slot = this.slots.get(index);
 
-        int tileEntitySlotCount = this.tileEntity.getSlotManagers().size();
-
         if (slot.hasItem()) {
             final ItemStack slotStack = slot.getItem();
             returnStack = slotStack.copy();
 
-            if (index <= tileEntitySlotCount) {
+            if (index < machineSlotCount) {
 
                 if(slot instanceof VEContainerFactory.VESlot veSlot) {
                     veSlot.preQuickMoveStack(slotStack);
                 }
 
-                if (!this.moveItemStackTo(slotStack, tileEntitySlotCount, this.slots.size(), true)) {
+                if (!this.moveItemStackTo(slotStack, machineSlotCount, this.slots.size(), true)) {
+                    if (slot instanceof VEContainerFactory.VESlot veSlot) {
+                        veSlot.quickMoveStackFailed(slotStack);
+                    }
                     return ItemStack.EMPTY;
                 }
                 slot.onQuickCraft(slotStack, returnStack);
             } else {
-                if (TagUtil.isTaggedMachineUpgradeItem(slotStack)) {
-                    int upgradeSlotId = getUpgradeSlotId();
+                int upgradeSlotId = getUpgradeSlotId();
+                if (upgradeSlotId >= 0 && TagUtil.isTaggedMachineUpgradeItem(slotStack)) {
                     if (!this.moveItemStackTo(slotStack, upgradeSlotId, upgradeSlotId + 1, false)) {
                         return ItemStack.EMPTY;
                     }
-                } else if (!this.moveItemStackTo(slotStack, 0, tileEntitySlotCount, false)) {
+                } else if (!this.moveItemStackTo(slotStack, 0, machineSlotCount, false)) {
                     return ItemStack.EMPTY;
                 }
             }

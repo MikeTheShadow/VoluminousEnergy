@@ -12,6 +12,7 @@ import com.veteam.voluminousenergy.items.tools.multitool.VEMultitoolItems;
 import com.veteam.voluminousenergy.loot.VELoot;
 import com.veteam.voluminousenergy.recipe.VERecipes;
 import com.veteam.voluminousenergy.setup.VESetup;
+import com.veteam.voluminousenergy.sounds.VESounds;
 import com.veteam.voluminousenergy.tools.Config;
 import com.veteam.voluminousenergy.util.VEAttachments;
 import com.veteam.voluminousenergy.util.VEDataComponents;
@@ -38,7 +39,6 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.io.IOException;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
@@ -97,8 +97,11 @@ public class VoluminousEnergy {
         // Register Loot modifiers
         VELoot.VE_LOOT_MODIFIER_REGISTRY.register(modEventBus);
 
+        // Register sounds
+        VESounds.VE_SOUNDS_REGISTRY.register(modEventBus);
+
         // Config loading and (if necessary) file preparation
-        getOrCreateDirectory(FMLPaths.CONFIGDIR.get(), VoluminousEnergy.MODID);
+        createConfigDirectory(FMLPaths.CONFIGDIR.get(), VoluminousEnergy.MODID);
 
         modContainer.registerConfig(ModConfig.Type.STARTUP, Config.VE_STARTUP_CONFIG, VoluminousEnergy.MODID + "/" + VoluminousEnergy.MODID + "-startup.toml");
         modContainer.registerConfig(ModConfig.Type.CLIENT, Config.VE_CLIENT_CONFIG, VoluminousEnergy.MODID + "/" + VoluminousEnergy.MODID + "-client.toml");
@@ -106,33 +109,14 @@ public class VoluminousEnergy {
         JEI_LOADED = ModList.get().isLoaded("jei");
     }
 
-    private static Path getOrCreateDirectory(Path dirPath, String dirLabel) { // Extracted from Forge 45
-
-        String configDir = dirPath.toString();
-        configDir = configDir.concat("/");
-        configDir = configDir.concat(dirLabel);
-        dirPath = Path.of(configDir);
-
-        if (!Files.isDirectory(dirPath.getParent())) {
-            getOrCreateDirectory(dirPath.getParent(), "parent of " + dirLabel);
+    private static void createConfigDirectory(Path configDir, String dirLabel) {
+        Path dirPath = configDir.resolve(dirLabel);
+        try {
+            Files.createDirectories(dirPath);
+        } catch (IOException e) {
+            LOGGER.error("Problem creating the {} config directory at {}", dirLabel, dirPath, e);
+            throw new RuntimeException("Problem creating directory", e);
         }
-        if (!Files.isDirectory(dirPath)) {
-            LOGGER.debug("Making {} directory : {}", dirLabel, dirPath);
-            try {
-                Files.createDirectory(dirPath);
-            } catch (IOException e) {
-                if (e instanceof FileAlreadyExistsException) {
-                    LOGGER.error("Failed to create {} directory - there is a file in the way", dirLabel);
-                } else {
-                    LOGGER.error("Problem with creating {} directory (Permissions?)", dirLabel, e);
-                }
-                throw new RuntimeException("Problem creating directory", e);
-            }
-            LOGGER.debug("Created {} directory : {}", dirLabel, dirPath);
-        } else {
-            LOGGER.debug("Found existing {} directory : {}", dirLabel, dirPath);
-        }
-        return dirPath;
     }
 
     public static MinecraftServer server;
