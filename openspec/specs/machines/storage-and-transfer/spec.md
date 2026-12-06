@@ -9,15 +9,18 @@ them.
 ## Requirements
 
 ### Requirement: Fluid automation follows side configuration
-A neighbouring block SHALL be able to fill a machine's input tanks on the face each tank is assigned
-to, and drain its tanks from that face when the tank's side is enabled. Input tanks SHALL be
-drainable only when the `Allow Extraction from Input Tanks` startup config option is `true`. A tank
-that holds a fluid SHALL refuse a different fluid, and no tank SHALL be filled past its capacity.
+A neighbouring block SHALL be able to fill a machine's input tanks with fluids a recipe or the tank
+allows on the face each tank is assigned to when that side is enabled, and drain its tanks from that
+face when the tank's side is enabled. Input tanks SHALL be drainable only when the
+`Allow Extraction from Input Tanks` startup config option is `true`. A tank that holds a fluid SHALL
+refuse a different fluid, and no tank SHALL be filled past its capacity.
 
 A fill that does not name a tank SHALL go into a single input tank: the first one on that face that
 holds the same fluid or is empty and accepts it. Fluid that does not fit there SHALL be refused, not
 moved into another input tank. A fill that names a tank SHALL affect only that tank, and a fill
-naming an output tank SHALL accept nothing.
+naming an output tank SHALL accept nothing. Validation for a face SHALL check the tank exposed on
+that face rather than indexing with a global tank number, and executed pipe transfers SHALL mark the
+block entity dirty and refresh bucket slots.
 
 A drain that does not name a tank SHALL take the fluid from every drainable tank on that face
 holding it, in tank order, until the requested amount is met, and SHALL take nothing from a tank
@@ -100,6 +103,18 @@ naming a tank the face does not have SHALL move nothing.
 - **WHEN** a pipe on the bottom face of a Distillation Unit whose tanks hold Crude Oil and Naphtha offers no fluid, offers 0 mB of Crude Oil, and pulls 0 mB
 - **THEN** nothing is accepted or received and both tanks are unchanged
 
+#### Scenario: Pipe fills the second input tank assigned to its own face
+- **WHEN** a Fluid Mixer has its second input tank assigned to the East face alone and enabled, and a pipe offers a valid fluid from the East face
+- **THEN** the fluid enters the second input tank without crashing
+
+#### Scenario: Pipe fills a disabled input tank side
+- **WHEN** a machine's input tank side is disabled and a pipe offers a valid fluid to that face
+- **THEN** no fluid is accepted
+
+#### Scenario: Piped fluid into an idle tank persists across chunk unload
+- **WHEN** a pipe pumps 1,000 mB of Crude Oil into an Aluminum Tank and the chunk unloads and reloads
+- **THEN** the Aluminum Tank still holds 1,000 mB of Crude Oil
+
 ### Requirement: Simulated transfers do not change machines
 A transfer that a neighbouring block only simulates or cancels SHALL leave the machine's tanks
 exactly as they were, and a simulation SHALL report the amount the same transfer would move if
@@ -146,21 +161,6 @@ A placed machine's energy use per tick and upgrade slot SHALL come from the curr
 #### Scenario: Doubling the Crusher's power usage in the config
 - **WHEN** a Crusher is placed, the server stops, the Crusher power usage config value is doubled, and the server starts again
 - **THEN** the placed Crusher draws the new, doubled FE/t
-
-### Requirement: Direction-local fluid capabilities validate the right tank and honor side switches
-When a pipe fills a machine face that exposes an input tank, validation SHALL check that tank rather than indexing the face's tank list with a global tank number. Output tanks SHALL refuse pipe fills without crashing, invalid fluids SHALL be rejected by recipe input tanks, disabled tank sides SHALL refuse fills and generic drains, and executed pipe transfers SHALL mark the block entity dirty and refresh bucket slots.
-
-#### Scenario: Pipe fills the second input tank assigned to its own face
-- **WHEN** a Fluid Mixer has its second input tank assigned to the East face alone and enabled, and a pipe offers a valid fluid from the East face
-- **THEN** the fluid enters the second input tank without crashing
-
-#### Scenario: Pipe fills a disabled input tank side
-- **WHEN** a machine's input tank side is disabled and a pipe offers a valid fluid to that face
-- **THEN** no fluid is accepted
-
-#### Scenario: Piped fluid into an idle tank persists across chunk unload
-- **WHEN** a pipe pumps 1 000 mB of Crude Oil into an Aluminum Tank and the chunk unloads and reloads
-- **THEN** the Aluminum Tank still holds 1 000 mB of Crude Oil
 
 ### Requirement: Power-sending machines push energy to any NeoForge energy receiver at their own rate
 Every generator and Battery Box configured to send out power SHALL push energy to adjacent blocks exposing NeoForge's block energy capability up to its own configured maximum transfer rate, rather than a hardcoded Primitive Stirling rate, and SHALL mark both tiles dirty after transfer.
