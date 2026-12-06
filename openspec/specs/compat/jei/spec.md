@@ -26,3 +26,10 @@ When JEI is installed, `SawmillCategory` SHALL create a focus link between the l
 #### Scenario: Viewing Sawmill uses of Oak Log in JEI
 - **WHEN** a player checks JEI uses for `minecraft:oak_log` in the Sawmill category
 - **THEN** the generic log recipe shows `minecraft:oak_planks` in the output slot rather than cycling through every wood type
+
+### Requirement: JEI clickable progress areas hide over invalid-multiblock banners
+When JEI is installed, the Blast Furnace, Distillation Unit, and Dimensional Laser container handlers SHALL return no clickable progress areas or progress tooltips while the multiblock structure is invalid, matching the screens' own invalid-multiblock warning banner behavior.
+
+#### Scenario: Hovering the progress area on an incomplete Blast Furnace with JEI installed
+- **WHEN** a player opens an Industrial Blast Furnace missing casing blocks while JEI is installed and hovers over the warning banner where the progress arrow normally sits
+- **THEN** no JEI `"Show Recipes"` or progress tooltip appears and clicking does not open JEI

@@ -31,7 +31,7 @@ bush, small dripleaf, nether sprouts, twisting vines, and weeping vines.
 - **THEN** the held multitool renders as it did before this change, with no trimmer model
 
 ### Requirement: Swapping or taking out Multitools in a Tooling Station preserves bits without duplication or voiding
-Swapping a Multitool in Tooling Station slot 2 with another Multitool on the cursor or via a hotbar number key SHALL save the outgoing Multitool's installed bits cleanly and load only the incoming Multitool's bits into slots 3 through 6. Taking a Multitool out of slot 2 SHALL leave its bits on it and empty slots 3 through 6.
+Swapping a Multitool in Tooling Station slot 2 with another Multitool on the cursor or via a hotbar number key SHALL save the outgoing Multitool's installed bits cleanly (preserving each bit stack's custom name and data components) and load only the incoming Multitool's bits into slots 3 through 6. Taking a Multitool out of slot 2 SHALL leave its bits (with their data components intact) on it and empty slots 3 through 6.
 
 #### Scenario: Cursor swap between a loaded Multitool and an empty Multitool
 - **WHEN** Multitool A holding a Solarium Drill Bit sits in Tooling Station slot 2 and the player clicks slot 2 with empty Multitool B
@@ -42,8 +42,8 @@ Swapping a Multitool in Tooling Station slot 2 with another Multitool on the cur
 - **THEN** Multitool A keeps A's bits and slots 3 through 6 show B's bits
 
 #### Scenario: Taking a loaded Multitool out of the Tooling Station
-- **WHEN** Multitool A holding a Solarium Drill Bit sits in Tooling Station slot 2 and the player picks it up with an empty cursor
-- **THEN** Multitool A still holds the Solarium Drill Bit and slots 3 through 6 are empty
+- **WHEN** Multitool A holding a renamed Solarium Drill Bit sits in Tooling Station slot 2 and the player picks it up with an empty cursor
+- **THEN** Multitool A still holds the renamed Solarium Drill Bit with its custom name intact and slots 3 through 6 are empty
 
 ### Requirement: Multitool accepts only combustible fuel and never drains fuel on query or accrues negative energy
 The Multitool's internal tank SHALL accept only combustible fluids. Querying mining speed SHALL NOT drain fluid or grant full bit speed on non-combustible fluids, refueling SHALL NOT drain non-combustible fluids that may already be present from an older save and SHALL clamp any legacy negative energy at 0 before adding fuel usages, and breaking zero-hardness blocks without fuel SHALL clamp stored energy at 0 instead of accumulating negative debt.
