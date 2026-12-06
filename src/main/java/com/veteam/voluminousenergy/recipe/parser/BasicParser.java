@@ -64,6 +64,19 @@ public class BasicParser {
         return true;
     }
 
+    /**
+     * Whether every filled ingredient slot is matched by an ingredient that names its item, rather
+     * than by a tag.
+     */
+    public boolean namesInputItems(VETileEntity tile) {
+        for (SlotAndRecipePos pos : ingredientPositions) {
+            if (!tile.getInventory().getResource(pos.tilePos()).isEmpty() && !recipe.namesItem(pos.recipePos())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public boolean isCompleteRecipe(VETileEntity tile) {
         for (SlotAndRecipePos pos : ingredientPositions) {
             ItemStack stackInSlot = tile.getInventory().getStack(pos.tilePos());
@@ -91,8 +104,8 @@ public class BasicParser {
         for (SlotAndRecipePos pos : itemResultPositions) {
             ItemStack stack = tile.getInventory().getStack(pos.tilePos());
             ItemStack result = recipe.getResult(pos.recipePos());
-            if (stack.isEmpty()) continue;
-            if (!stack.is(result.getItem()) || result.getCount() + stack.getCount() > result.getMaxStackSize())
+            if (stack.isEmpty() || result.isEmpty()) continue;
+            if (!ItemStack.isSameItemSameComponents(stack, result) || result.getCount() + stack.getCount() > result.getMaxStackSize())
                 return false;
         }
         for (SlotAndRecipePos pos : fluidResultPositions) {

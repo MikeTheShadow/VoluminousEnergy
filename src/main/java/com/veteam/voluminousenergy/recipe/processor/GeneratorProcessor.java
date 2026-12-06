@@ -11,8 +11,6 @@ import com.veteam.voluminousenergy.util.VEAttachments;
 import com.veteam.voluminousenergy.util.records.CounterLength;
 import net.minecraft.sounds.SoundSource;
 
-import java.util.List;
-
 public class GeneratorProcessor extends BasicProcessor {
 
     private int divisor = 1;
@@ -29,23 +27,25 @@ public class GeneratorProcessor extends BasicProcessor {
     @Override
     public boolean validateRecipe(VETileEntity tile) {
 
+        // Filled before resuming a burn too, so the fuel slot accepts fuel right after a reload.
+        this.potentialRecipes = VERecipe.getPotentialRecipes(tile);
         CounterLength counterLength = tile.getData(VEAttachments.COUNTER_LENGTH);
         if (counterLength.counter() > 0) {
             this.setRecipeReady(true);
             return true;
         }
 
-        List<VERecipe> potentialRecipes = VERecipe.getPotentialRecipes(tile);
-        this.potentialRecipes = potentialRecipes;
-
         if (this.potentialRecipes.size() == 1) {
             this.selectedRecipe = VERecipe.getCompleteRecipe(tile);
+            if (this.selectedRecipe == null) {
+                return false;
+            }
             VEEnergyRecipe veEnergyRecipe = (VEEnergyRecipe) this.selectedRecipe;
             BasicParser parser = this.selectedRecipe.getParser();
             parser.completeRecipe(tile);
             tile.getEnergy().setProduction(veEnergyRecipe.getEnergyPerTick() / divisor);
-            tile.setData(VEAttachments.COUNTER_LENGTH,
-                    new CounterLength(veEnergyRecipe.getProcessTime(), veEnergyRecipe.getProcessTime()));
+            int processTime = Math.max(1, veEnergyRecipe.getProcessTime());
+            tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(processTime, processTime));
             tile.setLit(true);
             return true;
         }
@@ -56,7 +56,7 @@ public class GeneratorProcessor extends BasicProcessor {
     public boolean processRecipe(VETileEntity tile) {
         VEEnergyStorage energy = tile.getEnergy();
 
-        if (allowOverflow && energy.getAmountAsInt() + energy.getProduction() > energy.getCapacity())
+        if (!allowOverflow && energy.getAmountAsInt() + energy.getProduction() > energy.getCapacity())
             return false;
         energy.addEnergy(energy.getProduction());
         int sound_tick = tile.getData(VEAttachments.SOUND_TICK);
@@ -66,16 +66,18 @@ public class GeneratorProcessor extends BasicProcessor {
                     tile.getBlockPos(),
                     VESounds.GENERAL_MACHINE_NOISE,
                     SoundSource.BLOCKS, 1.0F, 1.0F);
-            tile.setData(VEAttachments.SOUND_TICK, sound_tick);
         }
+        tile.setData(VEAttachments.SOUND_TICK, sound_tick);
         return true;
     }
 
     @Override
     public boolean completeRecipe(VETileEntity tile) {
+        if (!processRecipe(tile)) {
+            return false;
+        }
         tile.getEnergy().setProduction(0);
         tile.setLit(false);
-        tickCounter(tile,tile.getData(VEAttachments.COUNTER_LENGTH));
         return true;
     }
 

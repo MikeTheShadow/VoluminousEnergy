@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "voluminousenergy:carbon_shielded_aluminum_machine_frame"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ]
+}

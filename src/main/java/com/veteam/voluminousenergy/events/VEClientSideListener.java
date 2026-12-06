@@ -1,108 +1,95 @@
 package com.veteam.voluminousenergy.events;
 
 import com.veteam.voluminousenergy.VoluminousEnergy;
+import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
 import com.veteam.voluminousenergy.client.renderers.fluid.GaseousFluidRenderer;
 import com.veteam.voluminousenergy.fluids.*;
-import com.veteam.voluminousenergy.items.data.CombustibleFluidsData;
-import com.veteam.voluminousenergy.items.data.OxidizerFluidsData;
 import com.veteam.voluminousenergy.items.tools.multitool.Multitool;
-import com.veteam.voluminousenergy.persistence.ChunkFluids;
 import com.veteam.voluminousenergy.recipe.VERecipe;
+import com.veteam.voluminousenergy.util.VEClientSide;
 import com.veteam.voluminousenergy.util.extensions.VEFluidClientExtension;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.FluidModel;
 import net.minecraft.client.resources.model.sprite.Material;
-import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;
 import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
 import net.neoforged.neoforge.client.event.RegisterFluidModelsEvent;
+import net.neoforged.neoforge.client.event.sound.PlaySoundEvent;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.fluid.CustomFluidRenderer;
 import net.neoforged.neoforge.client.fluid.FluidTintSource;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
 @EventBusSubscriber(modid = VoluminousEnergy.MODID, value = Dist.CLIENT)
 public class VEClientSideListener {
 
-    @SubscribeEvent
-    public static void onServerStart(ServerStartedEvent event) {
-        ServerLevel level = event.getServer().getLevel(Level.OVERWORLD);
-        ChunkFluids.loadInstance(level);
-        doDataProcess(event.getServer());
-    }
-
+    /**
+     * Fills the recipe cache from a remote server's recipes. A server running in this game, singleplayer
+     * or opened to LAN, fills the shared cache itself.
+     */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onDataPackSync(RecipesReceivedEvent event) {
-        VERecipe.updateCache(event.getRecipeMap().values());
-        IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
-        if (server != null) {
-            doDataProcess(server);
+        if (Minecraft.getInstance().getSingleplayerServer() == null) {
+            VERecipe.updateCache(event.getRecipeMap().values());
         }
     }
 
-    /**
-     * Register our data processors here for the server
-     *
-     * @param server The minecraft server to process with
-     */
-    private static void doDataProcess(MinecraftServer server) {
-        ResourceManager manager = server.getResourceManager();
-        CombustibleFluidsData.loadData(manager);
-        OxidizerFluidsData.loadData(manager);
+    @SubscribeEvent
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        VETileEntity.setOnLaserRemoved(VEClientSide::stopLaserSounds);
     }
 
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onPlaySound(PlaySoundEvent event) {
+        if (event.getSound() != null) {
+            VEClientSide.trackLaserSound(event.getSound());
+        }
+    }
 
-    /**
-     *
-     * @param renderEvent for player block highlighting
-     */
+    @SubscribeEvent
+    public static void onClientLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel().isClientSide()) {
+            VEClientSide.clearLaserSounds();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        VEClientSide.clearLaserSounds();
+    }
 
     private static Block lastBlockCache = null;
+    private static ItemStack lastToolCache = ItemStack.EMPTY;
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onPlayerHighlightBlock(ExtractBlockOutlineRenderStateEvent renderEvent) {
-        BlockHitResult result = renderEvent.getHitResult();
-        if (result.getType() == HitResult.Type.MISS) {
-            Player player = Minecraft.getInstance().player;
-
-            ItemStack mainHand = player.getItemInHand(InteractionHand.MAIN_HAND);
-            if(mainHand.getItem() instanceof Multitool multitool) {
-                VoluminousEnergy.LOGGER.info("Setting as null!");
-                multitool.setToolState(mainHand,null);
-            }
+        Player player = Minecraft.getInstance().player;
+        ItemStack mainHand = player.getItemInHand(InteractionHand.MAIN_HAND);
+        if (!(mainHand.getItem() instanceof Multitool multitool)) {
             return;
         }
 
-        Player player = Minecraft.getInstance().player;
-
-        ItemStack mainHand = player.getItemInHand(InteractionHand.MAIN_HAND);
-
-        if(mainHand.getItem() instanceof Multitool multitool) {
-
-            BlockState block = renderEvent.getBlockState();
-
-            if (block.getBlock() == lastBlockCache) return;
-            lastBlockCache = block.getBlock();
-            multitool.setToolState(mainHand,block);
+        BlockState block = renderEvent.getBlockState();
+        if (block.getBlock() == lastBlockCache && ItemStack.matches(mainHand, lastToolCache)) {
+            return;
         }
+        multitool.setToolState(mainHand, block);
+        lastBlockCache = block.getBlock();
+        lastToolCache = mainHand.copy();
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

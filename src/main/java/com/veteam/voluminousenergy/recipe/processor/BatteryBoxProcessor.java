@@ -26,13 +26,12 @@ public class BatteryBoxProcessor implements AbstractRecipeProcessor {
 
         VEEnergyStorage storage = tile.getEnergy();
         if (tile.sendsOutPower()) {
-            if (dischargeItem(stack, itemEnergy, storage))
+            if (dischargeItem(stack, itemEnergy, storage, tile))
                 moveItem(tile);
         } else {
-            if (chargeItem(stack, itemEnergy, storage))
+            if (chargeItem(stack, itemEnergy, storage, tile))
                 moveItem(tile);
         }
-        tile.setChanged();
     }
 
     void moveItem(VETileEntity tile) {
@@ -48,7 +47,7 @@ public class BatteryBoxProcessor implements AbstractRecipeProcessor {
         tile.setChanged();
     }
 
-    private boolean dischargeItem(ItemStack stack, EnergyHandler itemEnergy, VEEnergyStorage tileEnergy) {
+    private boolean dischargeItem(ItemStack stack, EnergyHandler itemEnergy, VEEnergyStorage tileEnergy, VETileEntity tile) {
         if (!tileEnergy.isFullyCharged() && itemEnergy.getCapacityAsLong() > 0) {
             int toExtract;
             if (stack.getItem() instanceof VEEnergyItem) {
@@ -63,13 +62,16 @@ public class BatteryBoxProcessor implements AbstractRecipeProcessor {
             if (toExtract <= 0)
                 return itemEnergy.getAmountAsInt() == 0;
 
-            EnergyHandlerUtil.move(itemEnergy, tileEnergy, toExtract, null);
+            int moved = EnergyHandlerUtil.move(itemEnergy, tileEnergy, toExtract, null);
+            if (moved > 0) {
+                tile.setChanged();
+            }
             return itemEnergy.getAmountAsInt() == 0;
         }
         return false;
     }
 
-    private boolean chargeItem(ItemStack stack, EnergyHandler itemEnergy, VEEnergyStorage tileEnergy) {
+    private boolean chargeItem(ItemStack stack, EnergyHandler itemEnergy, VEEnergyStorage tileEnergy, VETileEntity tile) {
         if (tileEnergy.getAmountAsInt() == 0 || itemEnergy.getCapacityAsLong() == 0)
             return false;
         int toReceive;
@@ -86,7 +88,10 @@ public class BatteryBoxProcessor implements AbstractRecipeProcessor {
         if (toReceive <= 0)
             return itemEnergy.getAmountAsInt() == itemEnergy.getCapacityAsInt();
 
-        EnergyHandlerUtil.move(tileEnergy, itemEnergy, toReceive, null);
+        int moved = EnergyHandlerUtil.move(tileEnergy, itemEnergy, toReceive, null);
+        if (moved > 0) {
+            tile.setChanged();
+        }
 
         return itemEnergy.getAmountAsInt() == itemEnergy.getCapacityAsInt();
     }

@@ -24,9 +24,4 @@ public class ExperienceListener implements SlotWithIOListener {
     public void onSet(ItemStack stack, int slot, VEItemStackHandler handler, boolean isClientSide) {
         // Do nothing
     }
-
-    @Override
-    public void preQuickMoveStack(VEItemStackHandler h, ItemStack multitool, boolean isClientSide) {
-        // Do nothing
-    }
 }

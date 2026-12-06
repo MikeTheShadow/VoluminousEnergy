@@ -123,4 +123,8 @@ public class MachineKit {
             tile.updatePacketFromGui(Direction.WEST.get3DDataValue(), manager.getSlotNum());
         }
     }
+
+    public static void setTank(VETileEntity tile, int tank, FluidStack contents) {
+        tile.getRelationalTank(tank).getTank().setFluid(contents);
+    }
 }

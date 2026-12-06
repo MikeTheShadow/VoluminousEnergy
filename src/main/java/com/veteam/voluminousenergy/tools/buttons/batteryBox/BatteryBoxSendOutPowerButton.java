@@ -32,6 +32,13 @@ public class BatteryBoxSendOutPowerButton extends VEIOButton {
         this.height = 12;
     }
 
+    /**
+     * Stays on screen whether or not the IO menu is open.
+     */
+    @Override
+    public void toggleRender(boolean bool) {
+    }
+
     @Override
     protected void extractContents(GuiGraphicsExtractor matrixStack, int p_renderButton1, int p_renderButton2, float p_renderButton3) {
         if (!isHovered) u = 96;

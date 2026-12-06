@@ -23,6 +23,6 @@ public class DimensionalLaserInventoryValidator implements AbstractItemStackVali
         if (slot == 0) {
             return stack.getItem() instanceof BucketItem bucketItem && bucketItem.content.isSame(Fluids.EMPTY);
         }
-        return true;
+        return TagUtil.isTaggedMachineUpgradeItem(stack);
     }
 }

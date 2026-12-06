@@ -20,5 +20,16 @@ public interface SlotWithIOListener {
      */
     void onSet(ItemStack stack, int slot, VEItemStackHandler handler, boolean isClientSide);
 
-    void preQuickMoveStack(VEItemStackHandler h, ItemStack multitool, boolean isClientSide);
+    /**
+     * Called before any click on the slot is handled, while the stack the click will move is still only
+     * in the handler. Slots hand out copies, so this is the last point a listener can change that stack.
+     */
+    default void beforeClick(VEItemStackHandler handler, int slot, boolean isClientSide) {
+    }
+
+    /**
+     * Called after every click on the menu holding the slot, whichever slot was clicked.
+     */
+    default void afterClick(VEItemStackHandler handler, boolean isClientSide) {
+    }
 }

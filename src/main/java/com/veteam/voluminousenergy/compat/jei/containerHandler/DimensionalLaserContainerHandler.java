@@ -19,6 +19,9 @@ import java.util.List;
 public class DimensionalLaserContainerHandler implements IGuiContainerHandler<DimensionalLaserScreen> {
     @Override
     public @NotNull Collection<IGuiClickableArea> getGuiClickableAreas(@NotNull DimensionalLaserScreen containerScreen, double guiMouseX, double guiMouseY) {
+        if (!containerScreen.isStructureValid()) {
+            return List.of();
+        }
         List<IGuiClickableArea> areas = new ArrayList<>();
         areas.add(new IGuiClickableArea() {
             @Override

@@ -32,8 +32,11 @@ public class PoisonousFlowingFluidBlock extends VEFlowingFluidBlock {
             return;
         }
         int duration = poisonDuration.get();
+        if (duration <= 0) {
+            return;
+        }
         MobEffectInstance poison = livingEntity.getEffect(MobEffects.POISON);
-        if (poison != null && poison.getDuration() > duration - REFRESH_MARGIN_TICKS) {
+        if (poison != null && (poison.getAmplifier() > 0 || poison.getDuration() > duration - REFRESH_MARGIN_TICKS)) {
             return;
         }
         livingEntity.addEffect(new MobEffectInstance(MobEffects.POISON, duration));

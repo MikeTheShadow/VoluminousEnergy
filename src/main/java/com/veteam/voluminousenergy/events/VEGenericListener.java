@@ -7,6 +7,7 @@ import com.veteam.voluminousenergy.client.renderers.entity.LaserBlockEntityRende
 import com.veteam.voluminousenergy.fluids.VEFluidType;
 import com.veteam.voluminousenergy.items.VEItems;
 import com.veteam.voluminousenergy.items.batteries.VEEnergyItem;
+import com.veteam.voluminousenergy.items.data.CombustibleFluidsData;
 import com.veteam.voluminousenergy.items.tools.multitool.VEMultitoolItems;
 import com.veteam.voluminousenergy.recipe.VERecipes;
 import com.veteam.voluminousenergy.tools.networking.packets.*;
@@ -44,6 +45,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import net.neoforged.neoforge.transfer.energy.ItemAccessEnergyHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.fluid.ItemAccessFluidHandler;
 
 import java.util.List;
@@ -67,21 +69,21 @@ public class VEGenericListener {
             if (b.hasInventory()) {
                 event.registerBlock(
                         Capabilities.Item.BLOCK,
-                        (level, pos, state, be, side) -> ((VETileEntity) be).getCapabilityMap().getItemStackHandler(side, be),
+                        (level, pos, state, be, side) -> be instanceof VETileEntity tile ? tile.getCapabilityMap().getItemStackHandler(side, be) : null,
                         block);
             }
 
             if (b.hasEnergy()) {
                 event.registerBlock(
                         Capabilities.Energy.BLOCK,
-                        (level, pos, state, be, side) -> ((VETileEntity) be).getCapabilityMap().getEnergyStorage(),
+                        (level, pos, state, be, side) -> be instanceof VETileEntity tile ? tile.getCapabilityMap().getEnergyStorage() : null,
                         block);
             }
 
             if (b.hasFluids()) {
                 event.registerBlock(
                         Capabilities.Fluid.BLOCK,
-                        (level, pos, state, be, side) -> ((VETileEntity) be).getCapabilityMap().getFluidHandler(side, be),
+                        (level, pos, state, be, side) -> be instanceof VETileEntity tile ? tile.getCapabilityMap().getFluidHandler(side, be) : null,
                         block);
             }
         }
@@ -97,7 +99,12 @@ public class VEGenericListener {
         });
 
         event.registerItem(Capabilities.Fluid.ITEM, (stack, itemAccess) ->
-                new ItemAccessFluidHandler(itemAccess, VEDataComponents.SIMPLE_FLUID_DATA_TYPE.get(), VETileEntity.DEFAULT_TANK_CAPACITY),
+                new ItemAccessFluidHandler(itemAccess, VEDataComponents.SIMPLE_FLUID_DATA_TYPE.get(), VETileEntity.DEFAULT_TANK_CAPACITY) {
+                    @Override
+                    public boolean isValid(int index, FluidResource resource) {
+                        return super.isValid(index, resource) && CombustibleFluidsData.isCombustible(resource.getFluid());
+                    }
+                },
                 VEMultitoolItems.MULTI_TOOL.get());
     }
 
@@ -106,8 +113,8 @@ public class VEGenericListener {
         VoluminousEnergy.LOGGER.info("Running: " + blockRegistryEvent.getRegistryKey()); // If you delete this you have to fix it
     }
 
-    // Clients receive only the recipe types sent here. JEI and, in singleplayer, the integrated
-    // server read the VERecipe cache that the client fills from them.
+    // Clients receive only the recipe types sent here. On a remote server's client, JEI reads the
+    // VERecipe cache the client fills from them.
     @SubscribeEvent
     public static void onDataPackSync(OnDatapackSyncEvent event) {
         List<RecipeType<?>> recipeTypes = VERecipes.VERecipeTypes.VE_RECIPE_TYPES_REGISTRY.getEntries().stream()

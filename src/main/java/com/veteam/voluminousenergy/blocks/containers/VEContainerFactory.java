@@ -43,17 +43,10 @@ public class VEContainerFactory {
             @Override
             protected void addSlotsToGUI(VEItemStackHandler h) {
                 List<Slot> slots = VEContainerFactory.this.slots;
-
-                int energySlotId = -1;
-
-                if (this.tileEntity.getEnergy() != null) {
-                    energySlotId = this.tileEntity.getEnergy().getUpgradeSlotId();
-                }
-
                 boolean isClientSide = tileEntity.getLevel().isClientSide();
 
                 for (int i = 0; i < slots.size(); i++) {
-                    if (i == energySlotId) {
+                    if (i == upgradeSlotId) {
                         Slot slot = slots.get(i);
                         addSlot(new VESlot(h, slot.index, slot.x, slot.y, true, slot.listener, isClientSide));
                         continue;
@@ -142,7 +135,7 @@ public class VEContainerFactory {
 
         @Override
         public @NotNull ItemStack remove(int amount) {
-            if (listener != null) listener.onRemoved(itemHandler, amount, getSlotIndex(), isClientSide);
+            if (listener != null) listener.onRemoved(itemHandler, getSlotIndex(), amount, isClientSide);
             return super.remove(amount);
         }
 
@@ -160,8 +153,12 @@ public class VEContainerFactory {
             super.setStackCopy(stack);
         }
 
-        public void preQuickMoveStack(ItemStack stack) {
-            if (listener != null) listener.preQuickMoveStack(itemHandler, stack, isClientSide);
+        public void beforeClick(int clickedSlot) {
+            if (listener != null && clickedSlot == this.index) listener.beforeClick(itemHandler, getSlotIndex(), isClientSide);
+        }
+
+        public void afterClick() {
+            if (listener != null) listener.afterClick(itemHandler, isClientSide);
         }
     }
 }
