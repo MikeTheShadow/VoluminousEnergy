@@ -1,19 +1,15 @@
 package com.veteam.voluminousenergy.world.ores;
 
 import com.veteam.voluminousenergy.blocks.blocks.VEBlocks;
-import com.veteam.voluminousenergy.util.MultiBlockStateMatchRuleTest;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.feature.configurations.OreConfiguration;
 import net.minecraft.world.level.levelgen.structure.templatesystem.RuleTest;
 import net.minecraft.world.level.levelgen.structure.templatesystem.TagMatchTest;
 
-import java.util.ArrayList;
 import java.util.List;
 
 public class VEOreGeneration {
@@ -63,15 +59,6 @@ public class VEOreGeneration {
         public static final RuleTest NETHER = createRuleFromTag("forge:ore_bearing_ground/netherrack");
         public static final RuleTest END = createRuleFromTag("forge:ore_bearing_ground/end_stone");
 
-        // WARN: Not tag based
-        public static final RuleTest TERRACOTTA = new MultiBlockStateMatchRuleTest(terracottaStates());
-
-        private static ArrayList<BlockState> terracottaStates() {
-            ArrayList<BlockState> states = new ArrayList<>();
-            states.add(Blocks.TERRACOTTA.defaultBlockState());
-            states.addAll(Blocks.DYED_TERRACOTTA.map(Block::defaultBlockState).asList());
-            return states;
-        }
 
         public static RuleTest createRuleFromTag(String blockTagLocation) {
             TagKey<Block> blockTag = TagKey.create(Registries.BLOCK, Identifier.parse(blockTagLocation));

@@ -4,6 +4,7 @@ import com.veteam.voluminousenergy.VoluminousEnergy;
 import com.veteam.voluminousenergy.util.VERegistryHelper;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ToolMaterial;
@@ -16,11 +17,11 @@ import static com.veteam.voluminousenergy.items.VEItems.VE_ITEM_REGISTRY;
 public class VETools {
 
     // Material Tiers
-    public static final TagKey<Block> ALUMINUM_TIER_TAG = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "incorrect_for_iron_tool"));
+    public static final TagKey<Block> ALUMINUM_TIER_TAG = BlockTags.INCORRECT_FOR_IRON_TOOL;
     public static final TagKey<Item> ALUMINUM_REPAIR_TAG = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "repairs_aluminum_tool"));
     public static final ToolMaterial ALUMINUM = new ToolMaterial(ALUMINUM_TIER_TAG, 250, 6.6F, 2.0F, 14, ALUMINUM_REPAIR_TAG);
 
-    public static final TagKey<Block> CARBON_TIER_TAG = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "incorrect_for_stone_tool"));
+    public static final TagKey<Block> CARBON_TIER_TAG = BlockTags.INCORRECT_FOR_STONE_TOOL;
     public static final TagKey<Item> CARBON_REPAIR_TAG = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "repairs_carbon_tool"));
     public static final ToolMaterial CARBON = new ToolMaterial(CARBON_TIER_TAG, 95, 4.0F, 0.8F, 5, CARBON_REPAIR_TAG);
 

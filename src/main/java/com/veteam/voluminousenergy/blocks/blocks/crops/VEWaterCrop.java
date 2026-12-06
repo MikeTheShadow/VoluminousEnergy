@@ -8,6 +8,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -23,6 +24,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
@@ -40,7 +42,7 @@ public class VEWaterCrop extends VegetationBlock implements BonemealableBlock, S
 
     public VEWaterCrop(Properties properties) {
         super(properties);
-        this.registerDefaultState(this.stateDefinition.any().setValue(BlockStateProperties.AGE_2, 0)); // set the age of the crop to 0 by default
+        this.registerDefaultState(this.stateDefinition.any().setValue(BlockStateProperties.AGE_2, 0).setValue(BlockStateProperties.WATERLOGGED, false)); // set the age of the crop to 0 by default
         //setRegistryName("water_crop");
     }
 
@@ -89,7 +91,8 @@ public class VEWaterCrop extends VegetationBlock implements BonemealableBlock, S
             }
             return super.updateShape(state, worldIn, ticks, currentPos, facing, facingPos, facingState, random); // Excluding this super will cause neighbours to break
         }
-        return Blocks.AIR.defaultBlockState();
+        // The lower half stands in a water source, which stays when the crop goes.
+        return state.getValue(BlockStateProperties.WATERLOGGED) ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState();
     }
 
     @Override
@@ -120,7 +123,7 @@ public class VEWaterCrop extends VegetationBlock implements BonemealableBlock, S
         world.setBlock(pos.below(), this.defaultBlockState().setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER).setValue(BlockStateProperties.WATERLOGGED, true).setValue(BlockStateProperties.AGE_2, 0), flags);
 
         // Create top half of crop that is above the water (in the air)
-        world.setBlock(pos, this.defaultBlockState().setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER).setValue(BlockStateProperties.AGE_2, 0), flags);
+        world.setBlock(pos, this.defaultBlockState().setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER).setValue(BlockStateProperties.WATERLOGGED, false).setValue(BlockStateProperties.AGE_2, 0), flags);
     }
 
     // Ticks
@@ -140,7 +143,7 @@ public class VEWaterCrop extends VegetationBlock implements BonemealableBlock, S
             worldIn.setBlock(pos.below(), this.defaultBlockState().setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER).setValue(BlockStateProperties.WATERLOGGED, true).setValue(BlockStateProperties.AGE_2, age), 18);
 
             // Perform on top half
-            worldIn.setBlock(pos, this.defaultBlockState().setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER).setValue(BlockStateProperties.AGE_2, age), 18);
+            worldIn.setBlock(pos, this.defaultBlockState().setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER).setValue(BlockStateProperties.WATERLOGGED, false).setValue(BlockStateProperties.AGE_2, age), 18);
         }
     }
 
@@ -156,9 +159,24 @@ public class VEWaterCrop extends VegetationBlock implements BonemealableBlock, S
     // The bottom needs to have water as it's fluidstate for the water to retain. Otherwise, it'll be converted to air
     // Additionally, upper half needs to NOT return water or else a new water source block will be generated. Which we don't want.
     public FluidState getFluidState(BlockState state) {
-        if (state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER)
+        if (state.getValue(BlockStateProperties.WATERLOGGED))
             return Fluids.WATER.getSource(false);
         return super.getFluidState(state);
+    }
+
+    /**
+     * Only the lower half holds water; the upper half stands in air.
+     */
+    @Override
+    public boolean canPlaceLiquid(@Nullable LivingEntity user, BlockGetter level, BlockPos pos, BlockState state, Fluid fluid) {
+        return state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER
+                && SimpleWaterloggedBlock.super.canPlaceLiquid(user, level, pos, state, fluid);
+    }
+
+    @Override
+    public boolean placeLiquid(LevelAccessor level, BlockPos pos, BlockState state, FluidState fluidState) {
+        return state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER
+                && SimpleWaterloggedBlock.super.placeLiquid(level, pos, state, fluidState);
     }
 
     @Override
@@ -180,7 +198,7 @@ public class VEWaterCrop extends VegetationBlock implements BonemealableBlock, S
             serverWorld.setBlock(pos.below(), this.defaultBlockState().setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER).setValue(BlockStateProperties.WATERLOGGED, true).setValue(BlockStateProperties.AGE_2, age), 18);
 
             // Perform on top half
-            serverWorld.setBlock(pos, this.defaultBlockState().setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER).setValue(BlockStateProperties.AGE_2, age), 18);
+            serverWorld.setBlock(pos, this.defaultBlockState().setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER).setValue(BlockStateProperties.WATERLOGGED, false).setValue(BlockStateProperties.AGE_2, age), 18);
         }
     }
 

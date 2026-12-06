@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.DimensionType;
 
 public class SolarPanelProcessor implements AbstractRecipeProcessor {
 
@@ -25,8 +26,9 @@ public class SolarPanelProcessor implements AbstractRecipeProcessor {
             tile.setChanged();
         }
 
-        if (generation > 0) {
+        if (generation > 0 && !tile.getEnergy().isFullyCharged()) {
             tile.getEnergy().addEnergy(generation);
+            tile.setChanged();
         }
     }
 
@@ -39,7 +41,10 @@ public class SolarPanelProcessor implements AbstractRecipeProcessor {
      * to make it more "reasonable"
      */
     protected float solarIntensity(Level level, BlockPos pos) {
-        if (!level.canSeeSky(pos.above()))
+        // In 26.1 The End sets hasSkyLight for End flashes; only OVERWORLD skyboxes have a sun.
+        if (!level.dimensionType().hasSkyLight()
+                || level.dimensionType().skybox() != DimensionType.Skybox.OVERWORLD
+                || !level.canSeeSky(pos.above()))
             return 0.0f;
 
         float celestialAngle = (float) Math.toRadians(level.environmentAttributes().getValue(EnvironmentAttributes.SUN_ANGLE, pos)); // Zenith = 0rad
@@ -57,10 +62,10 @@ public class SolarPanelProcessor implements AbstractRecipeProcessor {
         }
 
         if (intensity > 0) {
-            if (level.isRaining())
-                return intensity * 0.6f;
             if (level.isThundering())
                 return intensity * 0.2f;
+            if (level.isRaining())
+                return intensity * 0.6f;
         }
 
         return intensity;

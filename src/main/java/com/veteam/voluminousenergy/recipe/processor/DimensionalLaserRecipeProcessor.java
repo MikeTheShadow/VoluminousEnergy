@@ -109,7 +109,11 @@ public class DimensionalLaserRecipeProcessor implements AbstractRecipeProcessor 
         DimensionalLaserRecipeProcessor processor = (DimensionalLaserRecipeProcessor) tile.getRecipeProcessor();
 
         if (data == null) {
-            BasicProcessor.updateCounter(Config.DIMENSIONAL_LASER_PROCESS_TIME.get(), tile);
+            // Without a chip there is no cycle; a chip put back in starts a fresh one.
+            CounterLength existing = tile.getData(VEAttachments.COUNTER_LENGTH);
+            if (existing.counter() != 0 || existing.length() != 0) {
+                tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(0, 0));
+            }
             return;
         }
 
@@ -140,12 +144,14 @@ public class DimensionalLaserRecipeProcessor implements AbstractRecipeProcessor 
             FluidStack fluidStack = new FluidStack(singleChunkFluid.getFluid(), amount);
             tile.getRelationalTank(0).fillTank(fluidStack);
             tile.consumeEnergy();
+            tile.markFluidInputDirty();
             tile.setChanged();
         } else if (counter > 0) {
             counter--;
             tile.consumeEnergy();
         } else {
-            counter = BasicProcessor.updateCounter(Config.DIMENSIONAL_LASER_PROCESS_TIME.get(), tile);
+            BasicProcessor.updateCounter(Config.DIMENSIONAL_LASER_PROCESS_TIME.get(), tile);
+            return;
         }
         tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(counter, counterLength.length()));
     }

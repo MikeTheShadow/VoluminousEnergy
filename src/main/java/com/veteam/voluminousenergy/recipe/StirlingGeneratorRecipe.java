@@ -35,7 +35,7 @@ public class StirlingGeneratorRecipe extends VEEnergyRecipe {
     public static final MapCodec<StirlingGeneratorRecipe> VE_RECIPE_CODEC = RecordCodecBuilder.mapCodec((instance) -> instance.group(
             VERecipeCodecs.VE_LAZY_INGREDIENT_CODEC.listOf().fieldOf("ingredients").forGetter((getter) -> getter.registryIngredients),
             Codec.INT.fieldOf("process_time").forGetter((getter) -> getter.processTime),
-            Codec.INT.fieldOf("energy_per_tick").forGetter((getter) -> getter.processTime)
+            Codec.INT.fieldOf("energy_per_tick").forGetter(VEEnergyRecipe::getEnergyPerTick)
     ).apply(instance, StirlingGeneratorRecipe::new));
 
     private static final IngredientSerializerHelper<StirlingGeneratorRecipe> helper = new IngredientSerializerHelper<>();

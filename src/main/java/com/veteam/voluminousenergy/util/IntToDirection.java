@@ -8,6 +8,10 @@ public class IntToDirection {
         throw new IllegalAccessError("Utility class");
     }
 
+    public static boolean isValidDirection(int direction) {
+        return direction >= 0 && direction < Direction.values().length;
+    }
+
     // 3D Int value to direction object
     public static Direction IntegerToDirection(int direction) {
         if (direction == 0) {

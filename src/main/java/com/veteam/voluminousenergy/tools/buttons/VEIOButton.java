@@ -10,7 +10,12 @@ public abstract class VEIOButton extends Button {
         super(x, y, width, height, title, pressedAction, DEFAULT_NARRATION);
     }
 
+    /**
+     * Shows or hides the button with the IO menu. A hidden button also takes no clicks.
+     */
     public void toggleRender(boolean bool) {
         render = bool;
+        visible = bool;
+        active = bool;
     }
 }

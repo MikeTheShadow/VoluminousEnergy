@@ -76,5 +76,5 @@ public class CrudeOil {
     );
 
     public static final BaseFlowingFluid.Properties properties = new BaseFlowingFluid.Properties(() -> CRUDE_OIL_FLUID_TYPE, () -> CRUDE_OIL, () -> FLOWING_CRUDE_OIL)
-            .block(() -> CRUDE_OIL_BLOCK).bucket(() -> CRUDE_OIL_BUCKET);
+            .block(() -> CRUDE_OIL_BLOCK).bucket(() -> CRUDE_OIL_BUCKET).tickRate(20);
 }

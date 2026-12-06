@@ -1,7 +1,7 @@
 {
   "parent": "block/cube",
   "textures": {
-    "particle": "voluminousenergy:block/nighalite_tank",
+    "particle": "voluminousenergy:block/nighalite_tank_side",
     "down": "voluminousenergy:block/nighalite_tank_top",
     "up": "voluminousenergy:block/nighalite_tank_top",
     "east": "voluminousenergy:block/nighalite_tank_side",

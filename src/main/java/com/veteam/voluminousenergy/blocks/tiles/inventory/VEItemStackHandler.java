@@ -4,9 +4,9 @@ import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
 import com.veteam.voluminousenergy.recipe.VERecipe;
 import com.veteam.voluminousenergy.recipe.processor.BasicProcessor;
 import com.veteam.voluminousenergy.tools.sidemanager.VESlotManager;
+import com.veteam.voluminousenergy.util.MultiFluidSlotWrapper;
 import com.veteam.voluminousenergy.util.SlotType;
 import com.veteam.voluminousenergy.util.TagUtil;
-import com.veteam.voluminousenergy.util.TankType;
 import com.veteam.voluminousenergy.util.VERelationalTank;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
@@ -28,6 +28,7 @@ public class VEItemStackHandler extends ItemStackHandler {
     }
     private final int upgradeSlotLocation;
     private AbstractItemStackValidator validator;
+    private int suppressedNotifications;
 
     public VEItemStackHandler(VETileEntity tileEntity, int slots) {
         super(slots);
@@ -45,8 +46,19 @@ public class VEItemStackHandler extends ItemStackHandler {
         this.validator = validator;
     }
 
+    public void setSuppressNotifications(boolean suppress) {
+        if (suppress) {
+            suppressedNotifications++;
+        } else if (suppressedNotifications > 0) {
+            suppressedNotifications--;
+        }
+    }
+
     @Override
     protected void onContentsChanged(int slot) {
+        if (suppressedNotifications > 0) {
+            return;
+        }
         tileEntity.setChanged();
         List<VESlotManager> managers = tileEntity.getSlotManagers();
 
@@ -77,21 +89,21 @@ public class VEItemStackHandler extends ItemStackHandler {
         VESlotManager manager = tileEntity.getSlotManagers().get(slot);
 
         List<VERecipe> recipes = new ArrayList<>();
-        if(tileEntity.getRecipeProcessor() instanceof BasicProcessor processor)
+        boolean dirty = false;
+        if (tileEntity.getRecipeProcessor() instanceof BasicProcessor processor) {
             recipes = processor.getPotentialRecipes();
+            dirty = processor.isRecipeDirty();
+        }
+        // Clients never run the processor, and a server has not rebuilt the list yet after loading or a dirty mark.
+        if (dirty || recipes.isEmpty()) {
+            recipes = VERecipe.getPotentialRecipes(tileEntity);
+        }
 
         if (manager.getSlotType() == SlotType.FLUID_INPUT && stack.getItem() instanceof BucketItem bucketItem) {
             if (bucketItem.content == Fluids.EMPTY)
                 return true;
             VERelationalTank tank = tileEntity.getRelationalTanks().get(manager.getTankId());
-            if (tank.getTankType() == TankType.OUTPUT) {
-                return bucketItem.content.isSame(Fluids.EMPTY);
-            }
-            for (VERecipe recipe : recipes) {
-                if (recipe.getFluidIngredient(tank.getRecipePos()).test(new FluidStack(bucketItem.content, 1))) {
-                    return true;
-                }
-            }
+            return MultiFluidSlotWrapper.acceptsFluid(tileEntity, tank, new FluidStack(bucketItem.content, 1000));
         } else if (manager.getSlotType() == SlotType.INPUT || manager.getSlotType() == SlotType.OUTPUT) {
             for (VERecipe recipe : recipes) {
                 if (recipe.getParser().canInsertItem(slot, stack)) {
