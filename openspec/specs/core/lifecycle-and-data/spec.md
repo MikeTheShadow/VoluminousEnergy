@@ -13,22 +13,22 @@ Creating the mod's config directory on a fresh install where the parent config d
 - **WHEN** the game starts with no existing `config/` directory on disk
 - **THEN** `config/voluminousenergy/` is created cleanly without `StackOverflowError`
 
-### Requirement: All 18 advancements load under Minecraft 1.21.1
-All 18 advancement JSON files SHALL use `"icon": {"id": ...}` so the full Voluminous Energy advancement tree deserializes and loads cleanly on Minecraft 1.21.1 servers and clients.
+### Requirement: All 18 advancements load cleanly
+All 18 advancement JSON files SHALL use `"icon": {"id": ...}` so the full Voluminous Energy advancement tree deserializes and loads cleanly on servers and clients.
 
-#### Scenario: Loading advancements on a 1.21.1 server
+#### Scenario: Loading advancements on a server
 - **WHEN** a server starts with Voluminous Energy loaded
 - **THEN** all 18 `voluminousenergy:*` advancements load with zero JSON deserialization errors
 
 ### Requirement: Recipes, sound events, and saved data register and serialize accurately
-`StirlingGeneratorRecipe` codec encoding SHALL write `energy_per_tick`, `VERNGExperienceRecipe` SHALL preserve `minExp` and `maxExp` across network sync, `ImplosionCompressorRecipe.getToastSymbol()` SHALL return the Implosion Compressor block, `VESounds` SHALL register all 9 sound events to `Registries.SOUND_EVENT`, and `ChunkFluids.factory()` SHALL pass `null` DFU type.
+`StirlingGeneratorRecipe` codec encoding SHALL write `energy_per_tick`, `VERNGExperienceRecipe` SHALL preserve `minExp` and `maxExp` across network sync, `ImplosionCompressorRecipe.getToastSymbol()` SHALL return the Implosion Compressor block, `VESounds` SHALL register all 9 sound events to `Registries.SOUND_EVENT`, and `ChunkFluids` SHALL persist cleanly via `SavedDataType`.
 
 #### Scenario: Playing a mod sound via `/playsound`
 - **WHEN** a player runs `/playsound voluminousenergy:general_machine_noise`
 - **THEN** the sound event resolves from `BuiltInRegistries.SOUND_EVENT`
 
 ### Requirement: Stone Gears can be crafted from cobblestone and stone
-Both Stone Gear crafting recipes SHALL match the NeoForge 1.21 `c:cobblestones` and `c:stones` item tags, so Stone Gears, and the Crusher, Electrolyzer, and Gas Fired Furnace that need them, can be crafted in survival.
+Both Stone Gear crafting recipes SHALL match the `c:cobblestones` and `c:stones` item tags, so Stone Gears, and the Crusher, Electrolyzer, and Gas Fired Furnace that need them, can be crafted in survival.
 
 #### Scenario: Crafting a Stone Gear from cobblestone
 - **WHEN** a player lays out the Stone Gear recipe with Cobblestone in a crafting table
