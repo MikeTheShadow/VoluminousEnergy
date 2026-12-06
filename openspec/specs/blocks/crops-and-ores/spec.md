@@ -29,7 +29,7 @@ Saltpeter, Red Saltpeter, Bauxite, Cinnabar, Galena, Rutile, and Eighzo ores, in
 - **THEN** between 3 and 15 XP drops
 
 ### Requirement: Ore loot tables treat only Silk Touch as Silk Touch and only Fortune as Fortune
-All 11 mod ore loot tables SHALL use Minecraft 1.21's plural `"enchantments"` predicate key for Silk Touch so Fortune, Efficiency, Unbreaking, and Mending pickaxes yield raw ore drops with Fortune bonuses instead of acting as Silk Touch. Galena, Deepslate Galena, Cinnabar, and Deepslate Cinnabar Ore SHALL give their Raw Sulfur bonus only to a Fortune tool that does not also have Silk Touch.
+All 11 mod ore loot tables SHALL use the plural `"enchantments"` predicate key for Silk Touch so Fortune, Efficiency, Unbreaking, and Mending pickaxes yield raw ore drops with Fortune bonuses instead of acting as Silk Touch. Galena, Deepslate Galena, Cinnabar, and Deepslate Cinnabar Ore SHALL give their Raw Sulfur bonus only to a Fortune tool that does not also have Silk Touch.
 
 #### Scenario: Mining Bauxite Ore with a Fortune III pickaxe
 - **WHEN** a player mines Bauxite Ore with a Fortune III pickaxe (without Silk Touch)

@@ -8,7 +8,7 @@ attachments that persist their state.
 ## Requirements
 
 ### Requirement: Pump operates across all dimensions, handles air placement, pumps only fluid source blocks, and preserves waterlogged blocks
-The Pump SHALL compare absolute world Y against `minY` (using `< level.getMinBuildHeight()` so the bottom layer is scanned consistently) so it operates in the Nether, The End, and full-depth Overworld. Placing a Pump over air SHALL allow it to initialize once a `LiquidBlock` source fluid appears below it (without initializing on waterlogged blocks). Every scan branch SHALL pump only fluid source blocks, SHALL NOT destroy waterlogged blocks (such as chests or stairs), SHALL restore its saved scan coordinates on reload, SHALL persist `SOUND_TICK` so audio plays, and SHALL set `LIT = false` when unpowered.
+The Pump SHALL compare absolute world Y against `minY` (using `< level.getMinY()` so the bottom layer is scanned consistently) so it operates in the Nether, The End, and full-depth Overworld. Placing a Pump over air SHALL allow it to initialize once a `LiquidBlock` source fluid appears below it (without initializing on waterlogged blocks). Every scan branch SHALL pump only fluid source blocks, SHALL NOT destroy waterlogged blocks (such as chests or stairs), SHALL restore its saved scan coordinates on reload, SHALL persist `SOUND_TICK` so audio plays, and SHALL set `LIT = false` when unpowered.
 
 #### Scenario: Pump placed over lava in the Nether
 - **WHEN** a powered Pump is placed directly above a Nether lava lake at Y = 32

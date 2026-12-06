@@ -77,8 +77,8 @@ The Multitool's internal tank SHALL accept only combustible fluids. Querying min
 - **WHEN** a player breaks 20 grass blocks with an unfueled Multitool and then fills it with Diesel
 - **THEN** the Multitool's stored energy starts at 0 (not -20) and does not void extra Diesel on its first block
 
-### Requirement: Multitool model properties register thread-safely and refresh on tool changes
-Multitool item model properties SHALL register on the main client setup queue, and the held Multitool's visual bit model SHALL update when switching Multitools or modifying bits even while looking at the same block type.
+### Requirement: Multitool visual bit model refreshes on tool changes
+The held Multitool's visual bit model SHALL select from its data-driven item model definition and update when switching Multitools or modifying bits even while looking at the same block type.
 
 #### Scenario: Switching between two Multitools while looking at Stone
 - **WHEN** a player looks at Stone with Multitool A (Iron Drill Bit) and switches to Multitool B (Solarium Drill Bit)
