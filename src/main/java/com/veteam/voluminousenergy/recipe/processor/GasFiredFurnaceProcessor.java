@@ -25,6 +25,7 @@ public class GasFiredFurnaceProcessor extends BasicProcessor {
 
     private RecipeHolder<SmeltingRecipe> furnaceRecipe;
     private RecipeHolder<BlastingRecipe> blastingRecipe;
+    private boolean fueledThisTick;
 
     @Override
     public void tick(VETileEntity tile) {
@@ -36,6 +37,7 @@ public class GasFiredFurnaceProcessor extends BasicProcessor {
 
         CounterLength fuelCounterLength = tile.getData(VEAttachments.FUEL_COUNTER_LENGTH);
         int fuelCounter = fuelCounterLength.counter();
+        this.fueledThisTick = fuelCounter > 0;
         if (fuelCounter > 0) {
             fuelCounter--;
             tile.setData(VEAttachments.FUEL_COUNTER_LENGTH, new CounterLength(fuelCounter, fuelCounterLength.length()));
@@ -47,6 +49,16 @@ public class GasFiredFurnaceProcessor extends BasicProcessor {
             return;
 
         super.tick(tile);
+    }
+
+    @Override
+    protected boolean canCompleteFinalTick(VETileEntity tile) {
+        return fueledThisTick || processRecipe(tile);
+    }
+
+    @Override
+    protected void onFinalTickStalled(VETileEntity tile) {
+        tile.setLit(tile.getData(VEAttachments.FUEL_COUNTER_LENGTH).counter() > 0);
     }
 
     @Override
@@ -109,7 +121,7 @@ public class GasFiredFurnaceProcessor extends BasicProcessor {
 
         if (current == null) {
             tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(0, 0));
-            tile.setLit(false);
+            tile.setLit(tile.getData(VEAttachments.FUEL_COUNTER_LENGTH).counter() > 0);
             this.setRecipeReady(false);
             return false;
         }

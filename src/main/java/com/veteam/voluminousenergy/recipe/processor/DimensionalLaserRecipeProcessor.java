@@ -144,6 +144,7 @@ public class DimensionalLaserRecipeProcessor implements AbstractRecipeProcessor 
             FluidStack fluidStack = new FluidStack(singleChunkFluid.getFluid(), amount);
             tile.getRelationalTank(0).fillTank(fluidStack);
             tile.consumeEnergy();
+            tile.markFluidInputDirty();
             tile.setChanged();
         } else if (counter > 0) {
             counter--;

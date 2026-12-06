@@ -89,11 +89,15 @@ public class VEItemStackHandler extends ItemStackHandler {
         VESlotManager manager = tileEntity.getSlotManagers().get(slot);
 
         List<VERecipe> recipes = new ArrayList<>();
-        if(tileEntity.getRecipeProcessor() instanceof BasicProcessor processor)
+        boolean dirty = false;
+        if (tileEntity.getRecipeProcessor() instanceof BasicProcessor processor) {
             recipes = processor.getPotentialRecipes();
-        // Clients never run the processor, and a server has not run it yet right after loading.
-        if (recipes.isEmpty())
+            dirty = processor.isRecipeDirty();
+        }
+        // Clients never run the processor, and a server has not rebuilt the list yet after loading or a dirty mark.
+        if (dirty || recipes.isEmpty()) {
             recipes = VERecipe.getPotentialRecipes(tileEntity);
+        }
 
         if (manager.getSlotType() == SlotType.FLUID_INPUT && stack.getItem() instanceof BucketItem bucketItem) {
             if (bucketItem.content == Fluids.EMPTY)

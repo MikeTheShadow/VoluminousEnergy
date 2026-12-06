@@ -71,10 +71,14 @@ public class MultiSlotWrapper implements IItemHandlerModifiable {
 
     @Override
     public boolean isItemValid(int slot, @Nonnull ItemStack stack) {
-        if (checkSlot(slot)) {
-            return inventory.isItemValid(slot, stack);
+        if (!checkSlot(slot)) {
+            return false;
         }
-        return false;
+        VESlotManager manager = managerHashMap.get(slot);
+        if (manager == null || manager.getSlotType() == SlotType.OUTPUT || manager.getSlotType() == SlotType.FLUID_OUTPUT || !manager.getStatus()) {
+            return false;
+        }
+        return inventory.isItemValid(slot, stack);
     }
 
     private boolean checkSlot(int slot) {

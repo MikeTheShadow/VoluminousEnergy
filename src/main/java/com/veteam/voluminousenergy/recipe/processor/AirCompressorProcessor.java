@@ -37,12 +37,17 @@ public class AirCompressorProcessor implements AbstractRecipeProcessor {
         tile.setData(VEAttachments.SOUND_TICK, soundTick);
 
         CounterLength counterLength = tile.getData(VEAttachments.COUNTER_LENGTH);
+        if (counterLength.counter() <= 0) {
+            BasicProcessor.updateCounter(20, tile);
+            counterLength = tile.getData(VEAttachments.COUNTER_LENGTH);
+        }
         if (counterLength.counter() > 1) {
             tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(counterLength.counter() - 1, counterLength.length()));
             return;
         }
 
         addAirToTank(airMultiplier, tank);
+        tile.markFluidInputDirty();
         tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(0, counterLength.length()));
         BasicProcessor.updateCounter(20, tile);
         tile.setChanged();

@@ -23,6 +23,7 @@ import com.veteam.voluminousenergy.items.tools.multitool.VEMultitoolItems;
 import com.veteam.voluminousenergy.persistence.ChunkFluid;
 import com.veteam.voluminousenergy.persistence.ChunkFluids;
 import com.veteam.voluminousenergy.persistence.SingleChunkFluid;
+import com.veteam.voluminousenergy.util.MultiFluidSlotWrapper;
 import com.veteam.voluminousenergy.util.VEAttachments;
 import com.veteam.voluminousenergy.util.VECodecs;
 import com.veteam.voluminousenergy.util.VEDataComponents;
@@ -107,7 +108,7 @@ public class ProcessorTests {
         tests.add(GameTestDefinition.of("processor_furnace_keeps_renamed_output", 20, ProcessorTests::furnaceKeepsRenamedOutput));
         tests.add(GameTestDefinition.of("processor_gas_furnace_burns_last_fuel", 20, ProcessorTests::gasFurnaceBurnsLastFuel));
         tests.add(GameTestDefinition.of("processor_tooling_station_keeps_mismatched_fuel", 20, ProcessorTests::toolingStationKeepsMismatchedFuel));
-        tests.add(GameTestDefinition.of("processor_air_compressor_uses_cave_air", 20, ProcessorTests::airCompressorUsesCaveAir));
+        tests.add(GameTestDefinition.of("processor_air_compressor_uses_cave_air", 40, ProcessorTests::airCompressorUsesCaveAir));
         tests.add(GameTestDefinition.of("processor_blast_furnace_temperature_round_trip", 20, ProcessorTests::blastFurnaceTemperatureRoundTrip));
         tests.add(GameTestDefinition.of("processor_hydroponic_guaranteed_secondary_output", 20, ProcessorTests::hydroponicGuaranteedSecondaryOutput));
         tests.add(GameTestDefinition.of("processor_crusher_ignores_unused_output_slot", 20, ProcessorTests::crusherIgnoresUnusedOutputSlot));
@@ -126,6 +127,7 @@ public class ProcessorTests {
         tests.add(GameTestDefinition.of("processor_basic_final_tick_guards_and_stalled_lit", 20, ProcessorTests::basicFinalTickGuardsAndStalledLit));
         tests.add(GameTestDefinition.of("processor_battery_box_fe_simulation", 20, ProcessorTests::batteryBoxFeSimulation));
         tests.add(GameTestDefinition.of("processor_dimensional_laser_rfid_removal", 30, ProcessorTests::dimensionalLaserRfidRemoval));
+        tests.add(GameTestDefinition.of("processor_audit_follow_up_fixes", 60, ProcessorTests::auditFollowUpFixes));
     }
 
     /**
@@ -459,11 +461,16 @@ public class ProcessorTests {
         int full = compressor.getEnergy().getMaxEnergyStored();
         compressor.getEnergy().setEnergy(full);
         int perTick = compressor.getEnergy().getConsumption();
+        compressor.getInventory().setStackInSlot(0, new ItemStack(Items.BUCKET));
 
-        helper.runAfterDelay(5, () -> {
+        helper.runAfterDelay(1, () -> {
+            helper.assertValueEqual(compressor.getFluidStackFromTank(0).getAmount(), 0,
+                    "newly placed Air Compressor produced air on tick 1");
+        });
+        helper.runAfterDelay(25, () -> {
             helper.assertTrue(compressor.getFluidStackFromTank(0).getAmount() > 0, "the Air Compressor made no Compressed Air from cave air");
             int spent = full - compressor.getEnergy().getEnergyStored();
-            helper.assertTrue(spent >= 3 * perTick, "the Air Compressor spent " + spent + " FE in 5 ticks at " + perTick + " FE/t");
+            helper.assertTrue(spent >= 20 * perTick, "the Air Compressor spent " + spent + " FE in 25 ticks at " + perTick + " FE/t");
             GameTestLog.pass(helper, "processor_air_compressor_uses_cave_air", "spent=" + spent);
         });
     }
@@ -729,8 +736,10 @@ public class ProcessorTests {
         helper.assertTrue(chestPump.getExistingData(VEAttachments.FLUID_PUMP).isEmpty(),
                 "Pump initialized on flowing water beneath it");
 
-        // Unpowered Pump clears LIT.
+        // Powered Pump over source water lights up, then unpowered Pump clears LIT.
         helper.setBlock(MACHINE.below(), Blocks.WATER);
+        chestPump.tick();
+        helper.assertTrue(isLit(helper, MACHINE), "powered Pump over water did not light up");
         chestPump.getEnergy().setEnergy(0);
         chestPump.tick();
         helper.assertFalse(isLit(helper, MACHINE), "unpowered Pump stayed lit");
@@ -1136,5 +1145,162 @@ public class ProcessorTests {
         helper.assertTrue(laser.getFluidStackFromTank(0).getAmount() > 0,
                 "Dimensional Laser did not resume extraction after RFID reinsertion");
         GameTestLog.pass(helper, "processor_dimensional_laser_rfid_removal", "");
+    }
+
+    /**
+     * Covers audit follow-up processor and recipe fixes: GeneratorProcessor final-tick FE and
+     * allowOverflow pause, GasFiredFurnaceProcessor 1-tick unfueled guard and stalled LIT stability,
+     * BasicProcessor reload progress preservation, PumpTileProcessor fluid mismatch and exhausted
+     * reload cursor, AirCompressor/DimensionalLaser bucket dirtying, Sawmill zero-fluid config, and
+     * dirty potentialRecipes recomputation on same-tick insertions.
+     */
+    private static void auditFollowUpFixes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+
+        // 1. GeneratorProcessor produces FE on the final tick and pauses on counter == 1 when full.
+        VETileEntity stirling = MachineKit.place(helper, MACHINE, VEBlocks.STIRLING_GENERATOR.block().get());
+        stirling.getEnergy().setEnergy(0);
+        stirling.getEnergy().setProduction(40);
+        stirling.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(1, 1));
+        stirling.setLit(true);
+        stirling.tick();
+        helper.assertValueEqual(stirling.getEnergy().getEnergyStored(), 40,
+                "Stirling Generator dropped final-tick FE");
+
+        int fullCap = stirling.getEnergy().getMaxEnergyStored();
+        stirling.getEnergy().setEnergy(fullCap);
+        stirling.getEnergy().setProduction(40);
+        stirling.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(1, 1));
+        stirling.setLit(true);
+        stirling.tick();
+        helper.assertValueEqual(stirling.getData(VEAttachments.COUNTER_LENGTH).counter(), 1,
+                "Stirling Generator discarded final tick instead of pausing when buffer was full");
+
+        // 2. GasFiredFurnaceProcessor refuses free 1-tick smelting without fuel and stays lit while burning and output-stalled.
+        VETileEntity gasFurnace = MachineKit.place(helper, MACHINE, VEBlocks.GAS_FIRED_FURNACE.block().get());
+        gasFurnace.getInventory().setStackInSlot(4, new ItemStack(VEItems.QUARTZ_MULTIPLIER.get(), 4));
+        gasFurnace.getInventory().setStackInSlot(2, new ItemStack(Items.COBBLESTONE, 2));
+        gasFurnace.setData(VEAttachments.FUEL_COUNTER_LENGTH, new CounterLength(0, 0));
+        gasFurnace.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(1, 1));
+        gasFurnace.tick();
+        gasFurnace.tick();
+        helper.assertTrue(gasFurnace.getInventory().getStackInSlot(3).isEmpty(),
+                "Gas Fired Furnace smelted a 1-tick recipe with no fuel");
+
+        gasFurnace.setData(VEAttachments.FUEL_COUNTER_LENGTH, new CounterLength(20, 20));
+        gasFurnace.getInventory().setStackInSlot(3, new ItemStack(Items.DIAMOND, 64));
+        gasFurnace.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(1, 1));
+        gasFurnace.tick();
+        helper.assertTrue(isLit(helper, MACHINE),
+                "Gas Fired Furnace cleared LIT while fuel was still burning and output was full");
+
+        // 3. BasicProcessor preserves saved mid-craft progress across reload.
+        VETileEntity crusher = MachineKit.place(helper, MACHINE, VEBlocks.CRUSHER.block().get());
+        crusher.getEnergy().setEnergy(crusher.getEnergy().getMaxEnergyStored());
+        crusher.getInventory().setStackInSlot(0, new ItemStack(Items.RAW_IRON, 4));
+        for (int t = 0; t < 20; t++) {
+            crusher.tick();
+        }
+        int savedCounter = crusher.getData(VEAttachments.COUNTER_LENGTH).counter();
+        helper.assertTrue(savedCounter > 0 && savedCounter < 200, "Crusher did not make progress: " + savedCounter);
+        CompoundTag savedTag = crusher.saveWithoutMetadata(level.registryAccess());
+        helper.setBlock(MACHINE, Blocks.AIR);
+        VETileEntity reloadedCrusher = MachineKit.place(helper, MACHINE, VEBlocks.CRUSHER.block().get());
+        reloadedCrusher.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), savedTag));
+        reloadedCrusher.tick();
+        int afterReload = reloadedCrusher.getData(VEAttachments.COUNTER_LENGTH).counter();
+        helper.assertTrue(afterReload <= savedCounter,
+                "BasicProcessor reset saved progress on reload: before=" + savedCounter + " after=" + afterReload);
+
+        // 4. PumpTileProcessor does not void world sources when tank holds mismatched fluid, and persists exhausted cursor.
+        helper.setBlock(MACHINE.below(), Blocks.WATER);
+        helper.setBlock(MACHINE.below().east(), Blocks.WATER);
+        VETileEntity pump = MachineKit.place(helper, MACHINE, VEBlocks.PUMP.block().get());
+        pump.getEnergy().setEnergy(pump.getEnergy().getMaxEnergyStored());
+        pump.getRelationalTank(0).getTank().setFluid(new FluidStack(VEFluids.CRUDE_OIL_REG.get(), 1000));
+        pump.tick();
+        pump.tick();
+        helper.assertTrue(helper.getBlockState(MACHINE.below()).is(Blocks.WATER)
+                && helper.getBlockState(MACHINE.below().east()).is(Blocks.WATER),
+                "Pump voided water source blocks despite mismatched Crude Oil in its tank");
+
+        int minY = level.getMinY();
+        int exhaustedOffset = minY - helper.absolutePos(MACHINE).getY();
+        pump.getRelationalTank(0).getTank().setFluid(FluidStack.EMPTY);
+        pump.setData(VEAttachments.FLUID_PUMP, new FluidPumpData(22, exhaustedOffset, 22, Fluids.WATER));
+        CompoundTag pumpTag = pump.saveWithoutMetadata(level.registryAccess());
+        helper.setBlock(MACHINE, Blocks.AIR);
+        VETileEntity exhaustedPump = MachineKit.place(helper, MACHINE, VEBlocks.PUMP.block().get());
+        exhaustedPump.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), pumpTag));
+        exhaustedPump.tick();
+        helper.assertTrue(exhaustedPump.getData(VEAttachments.FLUID_PUMP).y() < exhaustedOffset,
+                "Pump did not persist exhausted lY below minY");
+        CompoundTag exhaustedTag = exhaustedPump.saveWithoutMetadata(level.registryAccess());
+        helper.setBlock(MACHINE, Blocks.AIR);
+        VETileEntity reloadedExhausted = MachineKit.place(helper, MACHINE, VEBlocks.PUMP.block().get());
+        reloadedExhausted.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), exhaustedTag));
+        reloadedExhausted.tick();
+        helper.assertFalse(isLit(helper, MACHINE), "Reloaded exhausted Pump lit up");
+
+        // 5. SawmillRecipe with SAWMILL_FLUID_AMOUNT = 0 encodes over network and crafts over unrelated tank fluid.
+        int prevSawmillAmount = Config.SAWMILL_FLUID_AMOUNT.get();
+        try {
+            Config.SAWMILL_FLUID_AMOUNT.set(0);
+            SawmillRecipe logRecipe = VERecipe.getCachedRecipes(SawmillRecipe.RECIPE_TYPE).stream()
+                    .filter(r -> r instanceof SawmillRecipe sr && sr.isLogRecipe())
+                    .map(r -> (SawmillRecipe) r)
+                    .findFirst()
+                    .orElseThrow();
+            helper.assertTrue(logRecipe.getOutputFluids().isEmpty(),
+                    "SAWMILL_FLUID_AMOUNT = 0 still returned non-empty output fluids");
+            RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
+            @SuppressWarnings("unchecked")
+            net.minecraft.network.codec.StreamCodec<RegistryFriendlyByteBuf, SawmillRecipe> codec =
+                    (net.minecraft.network.codec.StreamCodec<RegistryFriendlyByteBuf, SawmillRecipe>) logRecipe.getSerializer().streamCodec();
+            codec.encode(buf, logRecipe);
+            codec.decode(buf);
+
+            VETileEntity sawmill = MachineKit.place(helper, MACHINE, VEBlocks.SAWMILL.block().get());
+            sawmill.getEnergy().setEnergy(sawmill.getEnergy().getMaxEnergyStored());
+            sawmill.getRelationalTank(0).getTank().setFluid(new FluidStack(Fluids.WATER, 100));
+            sawmill.getInventory().setStackInSlot(0, new ItemStack(Items.BIRCH_LOG, 1));
+            for (int t = 0; t < logRecipe.getProcessTime() + 5; t++) {
+                sawmill.tick();
+            }
+            helper.assertFalse(sawmill.getInventory().getStackInSlot(1).isEmpty(),
+                    "Sawmill deadlocked with SAWMILL_FLUID_AMOUNT = 0 and Water in output tank");
+        } finally {
+            Config.SAWMILL_FLUID_AMOUNT.set(prevSawmillAmount);
+        }
+
+        // 6. Dirty potentialRecipes cache recomputes immediately on same-tick replacement and multi-input check.
+        VETileEntity freshCrusher = MachineKit.place(helper, MACHINE, VEBlocks.CRUSHER.block().get());
+        freshCrusher.getInventory().setStackInSlot(0, new ItemStack(Items.RAW_GOLD, 1));
+        freshCrusher.tick();
+        freshCrusher.getInventory().setStackInSlot(0, ItemStack.EMPTY);
+        helper.assertTrue(freshCrusher.getInventory().isItemValid(0, new ItemStack(Items.RAW_IRON)),
+                "Crusher rejected a different valid item on the same tick after emptying slot 0");
+
+        VETileEntity mixer = MachineKit.place(helper, MACHINE, VEBlocks.FLUID_MIXER.block().get());
+        mixer.tick();
+        mixer.getRelationalTank(0).getTank().setFluid(new FluidStack(VEFluids.HYDROGEN_REG.get(), 1000));
+        ((BasicProcessor) mixer.getRecipeProcessor()).markRecipeDirty();
+        helper.assertFalse(
+                MultiFluidSlotWrapper.acceptsFluid(
+                        mixer, mixer.getRelationalTank(1), new FluidStack(Fluids.WATER, 1000)),
+                "Fluid Mixer accepted incompatible fluid into tank 1 on the same tick after filling tank 0");
+
+        // 7. Air Compressor fills a waiting empty bucket once tank 0 reaches 1,000 mB.
+        VETileEntity airComp = MachineKit.place(helper, MACHINE, VEBlocks.AIR_COMPRESSOR.block().get());
+        airComp.getEnergy().setEnergy(airComp.getEnergy().getMaxEnergyStored());
+        airComp.getRelationalTank(0).getTank().setFluid(new FluidStack(VEFluids.COMPRESSED_AIR_REG.get(), 950));
+        airComp.getInventory().setStackInSlot(0, new ItemStack(Items.BUCKET));
+        airComp.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(1, 20));
+        airComp.tick();
+        airComp.tick();
+        helper.assertTrue(airComp.getInventory().getStackInSlot(1).is(VEFluids.COMPRESSED_AIR_BUCKET_REG.get()),
+                "Air Compressor did not fill waiting empty bucket after reaching 1,000 mB");
+
+        GameTestLog.pass(helper, "processor_audit_follow_up_fixes", "");
     }
 }

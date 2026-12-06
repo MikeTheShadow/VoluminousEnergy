@@ -175,6 +175,12 @@ public class VEWaterCrop extends VegetationBlock implements BonemealableBlock, S
     }
 
     @Override
+    public boolean placeLiquid(LevelAccessor level, BlockPos pos, BlockState state, FluidState fluidState) {
+        return state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER
+                && SimpleWaterloggedBlock.super.placeLiquid(level, pos, state, fluidState);
+    }
+
+    @Override
     public boolean isValidBonemealTarget(LevelReader levelReader, BlockPos blockPos, BlockState state) {
         return state.getValue(BlockStateProperties.AGE_2) < 2; // valid if age is less than 2
     }

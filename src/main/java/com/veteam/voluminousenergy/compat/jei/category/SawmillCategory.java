@@ -124,11 +124,12 @@ public class SawmillCategory implements IRecipeCategory<SawmillRecipe> {
             }
 
             // Fluid Output
+            int fluidAmount = Config.SAWMILL_FLUID_AMOUNT.get();
             Identifier fluidLocation = Identifier.parse(Config.SAWMILL_FLUID_LOCATION.get());
 
-            if (BuiltInRegistries.FLUID.containsKey(fluidLocation)) {
+            if (fluidAmount > 0 && BuiltInRegistries.FLUID.containsKey(fluidLocation)) {
                 Fluid outputFluid = BuiltInRegistries.FLUID.getValue(fluidLocation);
-                fluidOutputAcceptor.addIngredient(NeoForgeTypes.FLUID_STACK, new FluidStack(outputFluid, Config.SAWMILL_FLUID_AMOUNT.get()));
+                fluidOutputAcceptor.addIngredient(NeoForgeTypes.FLUID_STACK, new FluidStack(outputFluid, fluidAmount));
             }
         } else if (!recipe.isLogRecipe()) {
             // Primary Input (Typically logs)
