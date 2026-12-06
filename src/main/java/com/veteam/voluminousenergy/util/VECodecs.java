@@ -3,10 +3,10 @@ package com.veteam.voluminousenergy.util;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import com.veteam.voluminousenergy.util.recipe.VERecipeCodecs;
 import com.veteam.voluminousenergy.util.records.*;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -23,7 +23,7 @@ public class VECodecs {
             Codec.INT.fieldOf("x").forGetter(FluidPumpData::x),
             Codec.INT.fieldOf("y").forGetter(FluidPumpData::y),
             Codec.INT.fieldOf("z").forGetter(FluidPumpData::z),
-            VERecipeCodecs.FLUID_NONAIR_CODEC.fieldOf("fluid").forGetter(FluidPumpData::fluid)
+            BuiltInRegistries.FLUID.byNameCodec().fieldOf("fluid").forGetter(FluidPumpData::fluid)
     ).apply(instance, FluidPumpData::new));
 
     public static final Codec<CounterLength> COUNTER_LENGTH_CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -41,9 +41,9 @@ public class VECodecs {
 
     public static final Codec<BlastFurnaceData> BLAST_FURNACE_CODEC = RecordCodecBuilder.create(instance ->
             instance.group(
+                    Codec.INT.fieldOf("temp_kelvin").forGetter(BlastFurnaceData::temperatureKelvin),
                     Codec.INT.fieldOf("temp_celsius").forGetter(BlastFurnaceData::temperatureCelsius),
-                    Codec.INT.fieldOf("temp_fahrenheit").forGetter(BlastFurnaceData::temperatureFahrenheit),
-                    Codec.INT.fieldOf("temp_kelvin").forGetter(BlastFurnaceData::temperatureKelvin)
+                    Codec.INT.fieldOf("temp_fahrenheit").forGetter(BlastFurnaceData::temperatureFahrenheit)
             ).apply(instance, BlastFurnaceData::new)
     );
 

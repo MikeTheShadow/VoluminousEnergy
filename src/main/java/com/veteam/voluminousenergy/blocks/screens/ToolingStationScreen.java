@@ -4,7 +4,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.veteam.voluminousenergy.VoluminousEnergy;
 import com.veteam.voluminousenergy.blocks.containers.VEContainer;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
-import com.veteam.voluminousenergy.recipe.processor.BasicProcessor;
+import com.veteam.voluminousenergy.items.tools.multitool.Multitool;
+import com.veteam.voluminousenergy.recipe.processor.ToolingStationProcessor;
 import com.veteam.voluminousenergy.tools.VERender;
 import com.veteam.voluminousenergy.util.TextUtil;
 import net.minecraft.client.gui.GuiGraphics;
@@ -27,7 +28,6 @@ public class ToolingStationScreen extends VEContainerScreen<VEContainer> {
 
     @Override
     public void render(GuiGraphics matrixStack, int mouseX, int mouseY, float partialTicks) {
-        this.renderBackground(matrixStack, mouseX, mouseY, partialTicks);
         super.render(matrixStack, mouseX, mouseY, partialTicks);
         this.renderTooltip(matrixStack, mouseX, mouseY);
     }
@@ -71,10 +71,8 @@ public class ToolingStationScreen extends VEContainerScreen<VEContainer> {
         matrixStack.blit(GUI, i, j, 0, 0, this.imageWidth, this.imageHeight);
         if (tileEntity != null) {
 
-            boolean lightArrow = false;
-
-            if(tileEntity.getRecipeProcessor() instanceof BasicProcessor processor)
-                lightArrow = (processor.getSelectedRecipe() == null);
+            boolean lightArrow = tileEntity.getRecipeProcessor() instanceof ToolingStationProcessor
+                    && tileEntity.getInventory().getStackInSlot(2).getItem() instanceof Multitool;
 
             /*Note for this.blit below:
                 p_blit_1_ = starting x for blit on screen

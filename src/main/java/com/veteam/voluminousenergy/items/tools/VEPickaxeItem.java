@@ -5,14 +5,17 @@ import com.veteam.voluminousenergy.util.ToolUtil;
 import com.veteam.voluminousenergy.util.VEDataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.item.Tier;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 
-import javax.annotation.Nullable;
 import java.util.List;
+import java.util.function.Consumer;
 
 import static net.minecraft.util.Mth.abs;
 
@@ -28,25 +31,13 @@ public class VEPickaxeItem extends PickaxeItem {
     }
 
     @Override
+    public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, @Nullable T entity, Consumer<Item> onBroken) {
+        return ToolUtil.damageSolariumItem(stack, amount, entity);
+    }
+
+    @Override
     public void setDamage(ItemStack stack, int damage) {
-        Integer solariumBonus = stack.get(VEDataComponents.SOLARIUM_DURABILITY_BONUS);
-
-        if (solariumBonus == null) {
-            stack.set(VEDataComponents.SOLARIUM_DURABILITY_BONUS, Config.SOLARIUM_PROTECTIVE_SHEATH_HITS.get());
-            return;
-        }
-
-        if (solariumBonus > 0) {
-            if (solariumBonus >= damage) {
-                stack.set(VEDataComponents.SOLARIUM_DURABILITY_BONUS, (solariumBonus - damage));
-            } else {
-                int difference = damage - solariumBonus;
-                stack.set(VEDataComponents.SOLARIUM_DURABILITY_BONUS, difference);
-                super.setDamage(stack, difference);
-            }
-        } else {
-            super.setDamage(stack, damage);
-        }
+        super.setDamage(stack, ToolUtil.absorbSolariumDamage(stack, getDamage(stack), damage));
     }
 
     @Override

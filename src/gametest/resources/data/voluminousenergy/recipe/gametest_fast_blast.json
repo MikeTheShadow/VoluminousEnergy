@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:blasting",
+  "cookingtime": 75,
+  "experience": 0.1,
+  "ingredient": {
+    "item": "minecraft:coarse_dirt"
+  },
+  "result": {
+    "id": "minecraft:dirt"
+  }
+}

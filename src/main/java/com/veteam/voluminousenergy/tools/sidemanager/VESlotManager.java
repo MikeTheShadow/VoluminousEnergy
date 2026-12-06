@@ -6,7 +6,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.ItemStackHandler;
-import org.apache.commons.lang3.NotImplementedException;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -89,9 +88,12 @@ public class VESlotManager {
     }
 
     public void read(CompoundTag nbt) {
-        setStatus(nbt.getBoolean(nbtName + "_enabled"));
-        int sideInt = nbt.getInt(nbtName + "_direction");
-        setDirection(directionFromInt(sideInt));
+        if (nbt.contains(nbtName + "_enabled")) {
+            setStatus(nbt.getBoolean(nbtName + "_enabled"));
+        }
+        if (nbt.contains(nbtName + "_direction")) {
+            setDirection(directionFromInt(nbt.getInt(nbtName + "_direction")));
+        }
     }
 
     public SlotType getSlotType() {
@@ -99,16 +101,7 @@ public class VESlotManager {
     }
 
     public Direction directionFromInt(int sideInt) {
-        // 1 = top, 0 = bottom, 2 = north, 3 = south, 4 = west, 5 = east
-        return switch (sideInt) {
-            case 0 -> Direction.DOWN;
-            case 1 -> Direction.UP;
-            case 2 -> Direction.NORTH;
-            case 3 -> Direction.SOUTH;
-            case 4 -> Direction.WEST;
-            case 5 -> Direction.EAST;
-            default -> throw new NotImplementedException("Unknown side: " + sideInt);
-        };
+        return Direction.from3DDataValue(sideInt);
     }
 
     // This gives the raw item to be used in manipulation. If you wish to use it for something else .copy() it

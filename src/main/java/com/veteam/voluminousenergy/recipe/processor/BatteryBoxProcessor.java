@@ -1,6 +1,5 @@
 package com.veteam.voluminousenergy.recipe.processor;
 
-import com.veteam.voluminousenergy.VoluminousEnergy;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
 import com.veteam.voluminousenergy.blocks.tiles.inventory.VEItemStackHandler;
 import com.veteam.voluminousenergy.items.batteries.VEEnergyItem;
@@ -26,13 +25,12 @@ public class BatteryBoxProcessor implements AbstractRecipeProcessor {
 
         VEEnergyStorage storage = tile.getEnergy();
         if (tile.sendsOutPower()) {
-            if (dischargeItem(stack, itemEnergy, storage))
+            if (dischargeItem(stack, itemEnergy, storage, tile))
                 moveItem(tile);
         } else {
-            if (chargeItem(stack, itemEnergy, storage))
+            if (chargeItem(stack, itemEnergy, storage, tile))
                 moveItem(tile);
         }
-        tile.setChanged();
     }
 
     void moveItem(VETileEntity tile) {
@@ -50,7 +48,7 @@ public class BatteryBoxProcessor implements AbstractRecipeProcessor {
         tile.setChanged();
     }
 
-    private boolean dischargeItem(ItemStack stack, IEnergyStorage itemEnergy, VEEnergyStorage tileEnergy) {
+    private boolean dischargeItem(ItemStack stack, IEnergyStorage itemEnergy, VEEnergyStorage tileEnergy, VETileEntity tile) {
         if (!tileEnergy.isFullyCharged() && itemEnergy.canExtract()) {
             int toExtract;
             if (stack.getItem() instanceof VEEnergyItem) {
@@ -66,13 +64,16 @@ public class BatteryBoxProcessor implements AbstractRecipeProcessor {
                 return itemEnergy.getEnergyStored() == 0;
 
             int amountExtracted = itemEnergy.extractEnergy(toExtract, false);
-            tileEnergy.receiveEnergy(amountExtracted, false);
+            if (amountExtracted > 0) {
+                tileEnergy.receiveEnergy(amountExtracted, false);
+                tile.setChanged();
+            }
             return itemEnergy.getEnergyStored() == 0;
         }
         return false;
     }
 
-    private boolean chargeItem(ItemStack stack, IEnergyStorage itemEnergy, VEEnergyStorage tileEnergy) {
+    private boolean chargeItem(ItemStack stack, IEnergyStorage itemEnergy, VEEnergyStorage tileEnergy, VETileEntity tile) {
         if (tileEnergy.getEnergyStored() == 0 || !itemEnergy.canReceive())
             return false;
         int toReceive;
@@ -89,13 +90,14 @@ public class BatteryBoxProcessor implements AbstractRecipeProcessor {
         if (toReceive <= 0)
             return itemEnergy.getEnergyStored() == itemEnergy.getMaxEnergyStored();
 
-        int extracted = tileEnergy.extractEnergy(toReceive, false);
-
-        VoluminousEnergy.LOGGER.info("Extracted: " + extracted);
-
-        int stored = itemEnergy.receiveEnergy(extracted, false);
-
-        VoluminousEnergy.LOGGER.info("Stored: " + stored);
+        int accepted = itemEnergy.receiveEnergy(toReceive, true);
+        if (accepted > 0) {
+            int extracted = tileEnergy.extractEnergy(accepted, false);
+            if (extracted > 0) {
+                itemEnergy.receiveEnergy(extracted, false);
+                tile.setChanged();
+            }
+        }
 
         return itemEnergy.getEnergyStored() == itemEnergy.getMaxEnergyStored();
     }

@@ -24,6 +24,7 @@ public class GasFiredFurnaceProcessor extends BasicProcessor {
 
     private RecipeHolder<SmeltingRecipe> furnaceRecipe;
     private RecipeHolder<BlastingRecipe> blastingRecipe;
+    private boolean fueledThisTick;
 
     @Override
     public void tick(VETileEntity tile) {
@@ -35,6 +36,7 @@ public class GasFiredFurnaceProcessor extends BasicProcessor {
 
         CounterLength fuelCounterLength = tile.getData(VEAttachments.FUEL_COUNTER_LENGTH);
         int fuelCounter = fuelCounterLength.counter();
+        this.fueledThisTick = fuelCounter > 0;
         if (fuelCounter > 0) {
             fuelCounter--;
             tile.setData(VEAttachments.FUEL_COUNTER_LENGTH, new CounterLength(fuelCounter, fuelCounterLength.length()));
@@ -49,6 +51,16 @@ public class GasFiredFurnaceProcessor extends BasicProcessor {
     }
 
     @Override
+    protected boolean canCompleteFinalTick(VETileEntity tile) {
+        return fueledThisTick || processRecipe(tile);
+    }
+
+    @Override
+    protected void onFinalTickStalled(VETileEntity tile) {
+        tile.setLit(tile.getData(VEAttachments.FUEL_COUNTER_LENGTH).counter() > 0);
+    }
+
+    @Override
     public boolean processRecipe(VETileEntity tile) {
 
         CounterLength fuelCounterLength = tile.getData(VEAttachments.FUEL_COUNTER_LENGTH);
@@ -60,9 +72,14 @@ public class GasFiredFurnaceProcessor extends BasicProcessor {
 
         // Gas processing
         if (fuelCounter <= 0) {
-            if (!fuel.is(Fluids.EMPTY)) {
+            if (!fuel.is(Fluids.EMPTY) && fuel.getAmount() >= 250) {
+                // Read before draining, which empties this stack when 250 mB or less is left.
+                int energyPerTick = CombustibleFluidsData.getEnergyPerTick(fuel);
+                if (energyPerTick <= 0) {
+                    return false;
+                }
                 tile.getRelationalTank(0).getTank().drain(250, IFluidHandler.FluidAction.EXECUTE);
-                fuelCounter = 400 * CombustibleFluidsData.getEnergyPerTick(fuel) / 4;
+                fuelCounter = 400 * energyPerTick / 4;
                 VEItemStackHandler inventory = tile.getInventory();
                 ItemStack upgradeItem = inventory.getStackInSlot(4);
                 if (upgradeItem.getCount() > 0 && upgradeItem.getItem() == VEItems.QUARTZ_MULTIPLIER.get()) {
@@ -72,6 +89,7 @@ public class GasFiredFurnaceProcessor extends BasicProcessor {
                     multiplier = multiplier / 0.5F > 1 ? 1 : multiplier / 0.5F;
                     fuelCounter = (int) (fuelCounter * multiplier);
                 }
+                fuelCounter = Math.max(1, fuelCounter);
                 fuelLength = fuelCounter;
                 tile.setData(VEAttachments.FUEL_COUNTER_LENGTH, new CounterLength(fuelCounter, fuelLength));
                 tile.setLit(true);
@@ -94,26 +112,27 @@ public class GasFiredFurnaceProcessor extends BasicProcessor {
     @Override
     public boolean validateRecipe(VETileEntity tile) {
         Level level = tile.getLevel();
-        ItemStack furnaceInput = tile.getInventory().getStackInSlot(2);
-        var blastingRecipeNew = level.getRecipeManager()
-                .getRecipeFor(RecipeType.BLASTING, new SingleRecipeInput(furnaceInput.copy()), level).orElse(null);
-        if (blastingRecipeNew != null) {
-            blastingRecipe = blastingRecipeNew;
-            updateCounter(200,tile);
-            return true;
-        } else
-            blastingRecipe = null;
-        var furnaceRecipeNew = level.getRecipeManager()
-                .getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(furnaceInput.copy()), level).orElse(null);
-        if (furnaceRecipeNew != null) {
-            furnaceRecipe = furnaceRecipeNew;
-            updateCounter(200,tile);
-            return true;
-        } else
-            furnaceRecipe = null;
-        tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(0, 0));
-        this.setRecipeReady(false);
-        return false;
+        SingleRecipeInput input = new SingleRecipeInput(tile.getInventory().getStackInSlot(2).copy());
+        RecipeHolder<?> previous = blastingRecipe != null ? blastingRecipe : furnaceRecipe;
+        blastingRecipe = level.getRecipeManager().getRecipeFor(RecipeType.BLASTING, input, level).orElse(null);
+        furnaceRecipe = blastingRecipe != null ? null : level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, input, level).orElse(null);
+        RecipeHolder<?> current = blastingRecipe != null ? blastingRecipe : furnaceRecipe;
+
+        if (current == null) {
+            tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(0, 0));
+            tile.setLit(tile.getData(VEAttachments.FUEL_COUNTER_LENGTH).counter() > 0);
+            this.setRecipeReady(false);
+            return false;
+        }
+        // A different input starts over; a processor freshly loaded from a save has no previous recipe
+        // and keeps the saved progress.
+        if (previous != null && !previous.id().equals(current.id())) {
+            tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(0, 0));
+        }
+        // Blasting results take as long as in a vanilla furnace, twice the blasting recipe's time.
+        int cookTime = blastingRecipe != null ? 2 * blastingRecipe.value().getCookingTime() : furnaceRecipe.value().getCookingTime();
+        updateCounter(cookTime, tile);
+        return true;
     }
 
     @Override
@@ -143,7 +162,7 @@ public class GasFiredFurnaceProcessor extends BasicProcessor {
 
     boolean canInsertIntoResult(Recipe<?> recipe, RegistryAccess access, ItemStack currentStack) {
         ItemStack result = recipe.getResultItem(access);
-        if (!result.is(currentStack.getItem()) && !currentStack.isEmpty())
+        if (!currentStack.isEmpty() && !ItemStack.isSameItemSameComponents(result, currentStack))
             return false;
         return result.getCount() + currentStack.getCount() <= result.getMaxStackSize();
     }

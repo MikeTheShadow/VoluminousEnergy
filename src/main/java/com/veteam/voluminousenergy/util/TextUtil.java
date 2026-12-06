@@ -128,7 +128,7 @@ public class TextUtil {
     public static Component fluidNameAndAmountWithUnitsAndColours(String fluidTranslationKey, int amount) {
         String translateString = TextUtil.translateString(fluidTranslationKey).getString();
 
-        if (Config.SHORTEN_ITEM_TOOLTIP_VALUES.get()) {
+        if (Config.VE_CLIENT_CONFIG.isLoaded() && Config.SHORTEN_ITEM_TOOLTIP_VALUES.get()) {
             return Component.nullToEmpty(""
                     + ChatFormatting.DARK_PURPLE
                     + translateString

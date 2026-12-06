@@ -2,6 +2,7 @@ package com.veteam.voluminousenergy.tools.energy;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.util.Mth;
 import net.neoforged.neoforge.common.util.INBTSerializable;
 import net.neoforged.neoforge.energy.EnergyStorage;
 
@@ -28,10 +29,7 @@ public class VEEnergyStorage extends EnergyStorage implements INBTSerializable<T
     }
 
     public void addEnergy(int energy) {
-        this.energy += energy;
-        if (this.energy > capacity) {
-            this.energy = capacity;
-        }
+        this.energy = (int) Mth.clamp((long) this.energy + energy, 0, capacity);
     }
 
     public void consumeEnergy(int energy) {
@@ -44,15 +42,15 @@ public class VEEnergyStorage extends EnergyStorage implements INBTSerializable<T
     public void serializeNBT(CompoundTag tag) {
         tag.putInt("energy", getEnergyStored());
         tag.putInt("energy_production", production);
-        tag.putInt("energy_consumption", consumption);
-        tag.putInt("upgrade_slot", upgradeSlotId);
     }
 
+    /**
+     * Loads the stored energy and the production of a burn in progress. Consumption and the upgrade
+     * slot always come from the machine's factory and config, so they are not loaded.
+     */
     public void deserializeNBT(CompoundTag tag) {
-        setEnergy(tag.getInt("energy"));
+        setEnergy(Mth.clamp(tag.getInt("energy"), 0, capacity));
         this.production = tag.getInt("energy_production");
-        this.consumption = tag.getInt("energy_consumption");
-        this.upgradeSlotId = tag.getInt("upgrade_slot");
     }
 
     public VEEnergyStorage copy() {
@@ -81,6 +79,10 @@ public class VEEnergyStorage extends EnergyStorage implements INBTSerializable<T
 
     public int getUpgradeSlotId() {
         return this.upgradeSlotId;
+    }
+
+    public int getMaxExtract() {
+        return maxExtract;
     }
 
     /**

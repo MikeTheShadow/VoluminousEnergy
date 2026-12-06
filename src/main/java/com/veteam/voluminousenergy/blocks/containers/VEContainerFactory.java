@@ -45,17 +45,10 @@ public class VEContainerFactory {
             @Override
             protected void addSlotsToGUI(IItemHandler h) {
                 List<Slot> slots = VEContainerFactory.this.slots;
-
-                int energySlotId = -1;
-
-                if (this.tileEntity.getEnergy() != null) {
-                    energySlotId = this.tileEntity.getEnergy().getUpgradeSlotId();
-                }
-
                 boolean isClientSide = tileEntity.getLevel().isClientSide;
 
                 for (int i = 0; i < slots.size(); i++) {
-                    if (i == energySlotId) {
+                    if (i == upgradeSlotId) {
                         Slot slot = slots.get(i);
                         addSlot(new VESlot(h, slot.index, slot.x, slot.y, true, slot.listener, isClientSide));
                         continue;
@@ -137,7 +130,7 @@ public class VEContainerFactory {
 
         @Override
         public @NotNull ItemStack remove(int amount) {
-            if (listener != null) listener.onRemoved(getItemHandler(), amount, getSlotIndex(), isClientSide);
+            if (listener != null) listener.onRemoved(getItemHandler(), getSlotIndex(), amount, isClientSide);
             return super.remove(amount);
         }
 
@@ -167,6 +160,10 @@ public class VEContainerFactory {
 
         public void preQuickMoveStack(ItemStack stack) {
             if (listener != null) listener.preQuickMoveStack(getItemHandler(), stack, isClientSide);
+        }
+
+        public void quickMoveStackFailed(ItemStack stack) {
+            if (listener != null) listener.quickMoveStackFailed(getItemHandler(), stack, isClientSide);
         }
     }
 }

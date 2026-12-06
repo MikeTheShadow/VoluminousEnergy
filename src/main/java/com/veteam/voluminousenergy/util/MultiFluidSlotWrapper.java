@@ -9,7 +9,6 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nonnull;
-import java.util.ArrayList;
 import java.util.List;
 
 public class MultiFluidSlotWrapper implements IFluidHandler {
@@ -44,20 +43,46 @@ public class MultiFluidSlotWrapper implements IFluidHandler {
 
     @Override
     public boolean isFluidValid(int tank, @Nonnull FluidStack stack) {
+        if (tank < 0 || tank >= tanks.size()) {
+            return false;
+        }
         VERelationalTank relationalTank = tanks.get(tank);
-        if (relationalTank.isAllowAny())
-            return true;
-        if (relationalTank.getValidator() != null)
-            return relationalTank.getValidator().validateFluid(stack, tileEntity);
+        return isSideEnabled(relationalTank) && acceptsFluid(tileEntity, relationalTank, stack);
+    }
 
-        List<VERecipe> recipes = new ArrayList<>();
-        if (tileEntity.getRecipeProcessor() instanceof BasicProcessor basicProcessor) {
-            recipes = basicProcessor.getPotentialRecipes();
+    /**
+     * Whether a pipe or a bucket may put the fluid into the tank: never into an output tank, and into
+     * a recipe-driven tank only when a recipe the machine could run takes the fluid there.
+     */
+    public static boolean acceptsFluid(VETileEntity tileEntity, VERelationalTank relationalTank, FluidStack stack) {
+        if (relationalTank.getTankType() == TankType.OUTPUT) {
+            return false;
+        }
+        if (relationalTank.isAllowAny()) {
+            return true;
+        }
+        if (relationalTank.getValidator() != null) {
+            return relationalTank.getValidator().validateFluid(stack, tileEntity);
+        }
+        if (!(tileEntity.getRecipeProcessor() instanceof BasicProcessor basicProcessor)) {
+            return relationalTank.getTank().isFluidValid(stack);
         }
 
+        int recipePos = relationalTank.getRecipePos();
+        List<VERecipe> recipes = basicProcessor.getPotentialRecipes();
+        if (basicProcessor.isRecipeDirty() || recipes.isEmpty()) {
+            recipes = VERecipe.getPotentialRecipes(tileEntity);
+        }
         for (VERecipe recipe : recipes) {
-            if (recipe.getFluidIngredient(relationalTank.getRecipePos()).test(stack)) {
+            if (recipePos < recipe.getFluidIngredients().size() && recipe.getFluidIngredient(recipePos).test(stack)) {
                 return true;
+            }
+        }
+        // A tank that no recipe has a fluid ingredient for, such as the Combustion Generator's oxidizer
+        // tank, accepts whatever the tank itself accepts.
+        for (VERecipe recipe : VERecipe.getCachedRecipes(tileEntity.getRecipeType())) {
+            if (recipePos < recipe.getFluidIngredients().size()) {
+                return false;
             }
         }
         return relationalTank.getTank().isFluidValid(stack);
@@ -66,14 +91,15 @@ public class MultiFluidSlotWrapper implements IFluidHandler {
     @Override
     public int fill(@NotNull FluidStack resource, @NotNull FluidAction action) {
         for (VERelationalTank tank : tanks) {
-            if (tank.getTankType() == TankType.OUTPUT)
+            if (!isSideEnabled(tank) || !acceptsFluid(tileEntity, tank, resource)) {
                 continue;
-
-            if (isFluidValid(tank.getSlotNum(), resource) && (tank.getTank().isEmpty() || resource.is(tank.getTank().getFluid().getFluid()))) {
-                if (tileEntity.getRecipeProcessor() instanceof BasicProcessor basicProcessor) {
-                    basicProcessor.markRecipeDirty();
+            }
+            if (tank.getTank().isEmpty() || resource.is(tank.getTank().getFluid().getFluid())) {
+                int filled = tank.getTank().fill(resource.copy(), action);
+                if (action.execute() && filled > 0) {
+                    onTanksChanged();
                 }
-                return tank.getTank().fill(resource.copy(), action);
+                return filled;
             }
         }
         return 0;
@@ -86,17 +112,15 @@ public class MultiFluidSlotWrapper implements IFluidHandler {
             return FluidStack.EMPTY;
         }
         for (VERelationalTank tank : tanks) {
-            if (!tank.getSideStatus() && !tank.isIgnoreDirection())
+            if (!isSideEnabled(tank) || !canDrainFrom(tank)) {
                 continue;
-            if (!Config.ALLOW_EXTRACTION_FROM_INPUT_TANKS.get()) {
-                if (tank.getTankType() != TankType.OUTPUT && tank.getTankType() != TankType.BOTH)
-                    continue;
             }
             if (resource.is(tank.getTank().getFluid().getFluid())) {
-                if (tileEntity.getRecipeProcessor() instanceof BasicProcessor basicProcessor) {
-                    basicProcessor.markRecipeDirty();
+                FluidStack drained = tank.getTank().drain(resource.copy(), action);
+                if (action.execute() && !drained.isEmpty()) {
+                    onTanksChanged();
                 }
-                return tank.getTank().drain(resource.copy(), action);
+                return drained;
             }
         }
         return FluidStack.EMPTY;
@@ -106,19 +130,34 @@ public class MultiFluidSlotWrapper implements IFluidHandler {
     @Override
     public FluidStack drain(int maxDrain, FluidAction action) {
         for (VERelationalTank tank : tanks) {
-            if (!Config.ALLOW_EXTRACTION_FROM_INPUT_TANKS.get()) {
-                if (tank.getTankType() != TankType.OUTPUT && tank.getTankType() != TankType.BOTH)
-                    continue;
+            if (!isSideEnabled(tank) || !canDrainFrom(tank)) {
+                continue;
             }
             if (tank.getTank().getFluidAmount() > 0) {
-                if (tank.getTank().getFluid().getAmount() != tank.getTank().getCapacity())
-                    if (tileEntity.getRecipeProcessor() instanceof BasicProcessor basicProcessor) {
-                        basicProcessor.markRecipeDirty();
-                    }
-                return tank.getTank().drain(maxDrain, action);
+                FluidStack drained = tank.getTank().drain(maxDrain, action);
+                if (action.execute() && !drained.isEmpty()) {
+                    onTanksChanged();
+                }
+                return drained;
             }
         }
         return FluidStack.EMPTY;
+    }
+
+    private static boolean isSideEnabled(VERelationalTank tank) {
+        return tank.getSideStatus() || tank.isIgnoreDirection();
+    }
+
+    private static boolean canDrainFrom(VERelationalTank tank) {
+        return Config.ALLOW_EXTRACTION_FROM_INPUT_TANKS.get() || tank.getTankType() == TankType.OUTPUT || tank.getTankType() == TankType.BOTH;
+    }
+
+    private void onTanksChanged() {
+        if (tileEntity.getRecipeProcessor() instanceof BasicProcessor basicProcessor) {
+            basicProcessor.markRecipeDirty();
+        }
+        tileEntity.markFluidInputDirty();
+        tileEntity.setChanged();
     }
 
     public void addRelationalTank(VERelationalTank tank) {

@@ -37,7 +37,7 @@ public class MultiSlotWrapper implements IItemHandlerModifiable {
     public ItemStack insertItem(int slot, @Nonnull ItemStack stack, boolean simulate) {
         if (managerHashMap.containsKey(slot)) {
             VESlotManager manager = managerHashMap.get(slot);
-            if (manager.getSlotType() == SlotType.OUTPUT || !manager.getStatus()) return stack;
+            if (manager.getSlotType() == SlotType.OUTPUT || manager.getSlotType() == SlotType.FLUID_OUTPUT || !manager.getStatus()) return stack;
             return inventory.insertItem(manager.getSlotNum(), stack, simulate);
         }
         return stack;
@@ -48,7 +48,7 @@ public class MultiSlotWrapper implements IItemHandlerModifiable {
     public ItemStack extractItem(int slot, int amount, boolean simulate) {
         if (managerHashMap.containsKey(slot)) {
             VESlotManager manager = managerHashMap.get(slot);
-            if (manager.getSlotType() == SlotType.INPUT || !manager.getStatus()) return ItemStack.EMPTY;
+            if (manager.getSlotType() == SlotType.INPUT || manager.getSlotType() == SlotType.FLUID_INPUT || !manager.getStatus()) return ItemStack.EMPTY;
             return inventory.extractItem(managerHashMap.get(slot).getSlotNum(), amount, simulate);
         }
         return ItemStack.EMPTY;
@@ -71,14 +71,18 @@ public class MultiSlotWrapper implements IItemHandlerModifiable {
 
     @Override
     public boolean isItemValid(int slot, @Nonnull ItemStack stack) {
-        if (checkSlot(slot)) {
-            return inventory.isItemValid(slot, stack);
+        if (!checkSlot(slot)) {
+            return false;
         }
-        return false;
+        VESlotManager manager = managerHashMap.get(slot);
+        if (manager == null || manager.getSlotType() == SlotType.OUTPUT || manager.getSlotType() == SlotType.FLUID_OUTPUT || !manager.getStatus()) {
+            return false;
+        }
+        return inventory.isItemValid(slot, stack);
     }
 
-    private boolean checkSlot(int localSlot) {
-        return localSlot < getSlots();
+    private boolean checkSlot(int slot) {
+        return slot >= 0 && slot < getSlots() && managerHashMap.containsKey(slot);
     }
 
     public void addSlotManager(VESlotManager manager) {

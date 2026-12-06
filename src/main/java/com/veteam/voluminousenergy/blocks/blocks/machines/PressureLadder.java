@@ -146,7 +146,7 @@ public class PressureLadder extends LadderBlock {
             this.playOffSound(level, blockPos);
             level.gameEvent(entity, GameEvent.BLOCK_DEACTIVATE, blockPos);
         } else if (flag1 && !flag) {
-            this.playOffSound(level, blockPos);
+            this.playOnSound(level, blockPos);
             level.gameEvent(entity, GameEvent.BLOCK_ACTIVATE, blockPos);
         }
 

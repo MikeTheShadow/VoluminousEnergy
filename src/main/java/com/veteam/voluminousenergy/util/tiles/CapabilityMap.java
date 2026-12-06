@@ -56,14 +56,17 @@ public class CapabilityMap {
 
 
     public void moveSlotManagerPos(VESlotManager manager, int direction) {
+        Direction newDir = IntToDirection.IntegerToDirection(direction);
         Direction oldDir = manager.getDirection();
         itemMap.get(oldDir).removeSlotManager(manager);
-        Direction newDir = IntToDirection.IntegerToDirection(direction);
         manager.setDirection(newDir);
         itemMap.get(manager.getDirection()).addSlotManager(manager);
     }
 
     public void moveFluidSlotManagerPos(VERelationalTank tank, Direction direction) {
+        if (tank.isIgnoreDirection()) {
+            return;
+        }
         Direction oldDirection = tank.getSideDirection();
         fluidMap.get(oldDirection).removeRelationalTank(tank);
         tank.setSideDirection(direction);

@@ -1,12 +1,13 @@
 package com.veteam.voluminousenergy.blocks.tiles;
 
+import com.veteam.voluminousenergy.blocks.blocks.VEBlocks;
+import com.veteam.voluminousenergy.blocks.blocks.machines.tanks.TankBlock;
 import com.veteam.voluminousenergy.blocks.tiles.inventory.VEItemStackHandler;
 import com.veteam.voluminousenergy.items.VEItems;
 import com.veteam.voluminousenergy.items.upgrades.MysteriousMultiplier;
 import com.veteam.voluminousenergy.recipe.VERecipe;
 import com.veteam.voluminousenergy.recipe.processor.AbstractRecipeProcessor;
 import com.veteam.voluminousenergy.recipe.processor.BasicProcessor;
-import com.veteam.voluminousenergy.tools.Config;
 import com.veteam.voluminousenergy.tools.energy.VEEnergyStorage;
 import com.veteam.voluminousenergy.tools.sidemanager.VESlotManager;
 import com.veteam.voluminousenergy.util.*;
@@ -18,7 +19,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
@@ -28,6 +28,7 @@ import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -40,7 +41,10 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluid;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -51,8 +55,19 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 public abstract class VETileEntity extends BlockEntity implements MenuProvider {
+
+    private static volatile Consumer<BlockPos> onLaserRemoved = pos -> {};
+
+    public static void setOnLaserRemoved(Consumer<BlockPos> listener) {
+        onLaserRemoved = listener != null ? listener : pos -> {};
+    }
+
+    public static void notifyLaserRemoved(BlockPos pos) {
+        onLaserRemoved.accept(pos);
+    }
 
     VEItemStackHandler inventory;
     private final RecipeType<? extends Recipe<?>> recipeType;
@@ -119,10 +134,11 @@ public abstract class VETileEntity extends BlockEntity implements MenuProvider {
         ItemStack outputSlot = tank.getOutput();
         FluidTank outputTank = tank.getTank();
         ItemStackHandler handler = getInventory();
+        Item bucket = outputTank.getFluid().getFluid().getBucket();
         if (inputSlot.getItem() == Items.BUCKET && outputTank.getFluidAmount() >= 1000 && inputSlot.getCount() > 0
-                && outputSlot.copy() == ItemStack.EMPTY) {
+                && outputSlot.copy() == ItemStack.EMPTY && bucket != Items.AIR) {
 
-            ItemStack bucketStack = new ItemStack(outputTank.getFluid().getFluid().getBucket(), 1);
+            ItemStack bucketStack = new ItemStack(bucket, 1);
             outputTank.drain(1000, IFluidHandler.FluidAction.EXECUTE);
             handler.extractItem(slot1, 1, false);
             handler.insertItem(slot2, bucketStack, false);
@@ -186,18 +202,40 @@ public abstract class VETileEntity extends BlockEntity implements MenuProvider {
 
     // END OF FLUID STUFF
 
-    /**
-     * Must include a call to updateClients();
-     * This message can be removed if updateClients(); is found to be useless
-     */
     public void tick() {
         processFluidIO();
-        updateClients();
         if(this.recipeProcessor != null)
             recipeProcessor.tick(this);
 
         if (this.sendsOutPower)
             sendOutPower();
+
+        if (needsClientSync()) {
+            updateClients();
+        }
+    }
+
+    /**
+     * Whether anything the client shows has changed since the last sync: anything that called
+     * {@link #setChanged()}, the stored energy, or a tank's contents. Energy and tanks are compared
+     * because cables, pipes, and processors change them without marking the tile.
+     */
+    private boolean needsClientSync() {
+        int energyStored = energy == null ? 0 : energy.getEnergyStored();
+        boolean changed = clientSyncDirty || energyStored != syncedEnergy || syncedFluids.size() != tanks.size();
+        for (int tank = 0; !changed && tank < tanks.size(); tank++) {
+            changed = !FluidStack.matches(syncedFluids.get(tank), tanks.get(tank).getTank().getFluid());
+        }
+        if (!changed) {
+            return false;
+        }
+        clientSyncDirty = false;
+        syncedEnergy = energyStored;
+        syncedFluids.clear();
+        for (VERelationalTank tank : tanks) {
+            syncedFluids.add(tank.getTank().getFluid().copy());
+        }
+        return true;
     }
 
     public void setLit(boolean lit) {
@@ -316,6 +354,12 @@ public abstract class VETileEntity extends BlockEntity implements MenuProvider {
         }
 
         super.loadAdditional(tag, registry);
+
+        // The map sorts slots and tanks by the side each one faces, which the load can change.
+        this.capabilityMap = null;
+        if (this.level != null) {
+            this.level.invalidateCapabilities(this.worldPosition);
+        }
     }
 
     /**
@@ -368,15 +412,39 @@ public abstract class VETileEntity extends BlockEntity implements MenuProvider {
                 components.set(DataComponents.CUSTOM_DATA, CustomData.of(customDataTag));
             }
         }
+
+        if (this.getBlockState().getBlock() instanceof TankBlock && !this.tanks.isEmpty()) {
+            FluidStack fluid = this.tanks.getFirst().getTank().getFluid();
+            if (!fluid.isEmpty()) {
+                components.set(VEDataComponents.FLUID_STACK_DATA, SimpleFluidContent.copyOf(fluid));
+            }
+        }
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput componentInput) {
+        // Read so the tooltip copy is not kept as a stored component; the tank contents load from the
+        // custom data.
+        componentInput.get(VEDataComponents.FLUID_STACK_DATA);
         CustomData customData = componentInput.get(DataComponents.CUSTOM_DATA);
 
-        if (customData != null) {
-            CompoundTag dataTag = customData.getUnsafe();
-            loadAdditional(dataTag, this.level.registryAccess());
+        if (customData == null) {
+            return;
+        }
+        if (this.level == null) {
+            this.pendingImplicitData = customData.copyTag();
+            return;
+        }
+        loadAdditional(customData.copyTag(), this.level.registryAccess());
+    }
+
+    @Override
+    public void setLevel(@NotNull Level level) {
+        super.setLevel(level);
+        if (this.pendingImplicitData != null) {
+            CompoundTag dataTag = this.pendingImplicitData;
+            this.pendingImplicitData = null;
+            loadAdditional(dataTag, level.registryAccess());
         }
     }
 
@@ -399,28 +467,35 @@ public abstract class VETileEntity extends BlockEntity implements MenuProvider {
     @Override
     public void setChanged() {
         super.setChanged();
+        this.clientSyncDirty = true;
     }
 
-    public static int receiveEnergy(BlockEntity tileEntity, Direction from, int maxReceive) {
-        if (tileEntity instanceof VETileEntity tile && tile.energy != null) {
-            return tile.energy.receiveEnergy(maxReceive, false);
-        }
-        return 0;
-    }
-
+    /**
+     * Pushes energy into every neighbour exposing a block energy capability, up to this tile's own
+     * transfer rate per neighbour.
+     */
     void sendOutPower() {
+        if (energy == null) {
+            return;
+        }
         for (Direction dir : Direction.values()) {
-            BlockEntity tileEntity = level.getBlockEntity(getBlockPos().relative(dir));
-            Direction opposite = dir.getOpposite();
-            if (tileEntity != null) {
-                // If less energy stored then max transfer send the all the energy stored rather
-                // than the max transfer amount
-                int smallest = Math.min(Config.PRIMITIVE_STIRLING_GENERATOR_SEND.get(), energy.getEnergyStored());
-                int received = receiveEnergy(tileEntity, opposite, smallest);
-                energy.consumeEnergy(received);
-                if (energy.getEnergyStored() <= 0) {
-                    break;
-                }
+            if (energy.getEnergyStored() <= 0) {
+                break;
+            }
+            BlockPos neighbourPos = worldPosition.relative(dir);
+            IEnergyStorage receiver = level.getCapability(Capabilities.EnergyStorage.BLOCK, neighbourPos, dir.getOpposite());
+            if (receiver == null || !receiver.canReceive()) {
+                continue;
+            }
+            int received = receiver.receiveEnergy(Math.min(energy.getMaxExtract(), energy.getEnergyStored()), false);
+            if (received <= 0) {
+                continue;
+            }
+            energy.consumeEnergy(received);
+            setChanged();
+            BlockEntity neighbour = level.getBlockEntity(neighbourPos);
+            if (neighbour != null) {
+                neighbour.setChanged();
             }
         }
     }
@@ -448,6 +523,13 @@ public abstract class VETileEntity extends BlockEntity implements MenuProvider {
     }
 
     CapabilityMap capabilityMap = null;
+
+    private boolean clientSyncDirty = true;
+    private int syncedEnergy;
+    private final List<FluidStack> syncedFluids = new ArrayList<>();
+
+    @Nullable
+    private CompoundTag pendingImplicitData;
 
     public CapabilityMap getCapabilityMap() {
         if (this.capabilityMap == null) {
@@ -479,7 +561,7 @@ public abstract class VETileEntity extends BlockEntity implements MenuProvider {
         if (energy != null) {
             if (energy.getMaxEnergyStored() == 0)
                 return true; // For tiles that do not consume power
-            return energy.getEnergyStored() > this.consumptionMultiplier(energy.getConsumption(),
+            return energy.getEnergyStored() >= this.consumptionMultiplier(energy.getConsumption(),
                     energy.getUpgradeSlotId());
         }
         return true;
@@ -530,18 +612,6 @@ public abstract class VETileEntity extends BlockEntity implements MenuProvider {
      */
     public @Nonnull List<VESlotManager> getSlotManagers() {
         return this.managers;
-    }
-
-    /*
-     * When a data packet is received load it.
-     */
-    @Override
-    public void onDataPacket(@NotNull Connection net, @NotNull ClientboundBlockEntityDataPacket pkt,
-            @NotNull HolderLookup.Provider lookupProvider) {
-        if (energy != null && pkt.getTag().contains("energy"))
-            energy.setEnergy(pkt.getTag().getInt("energy"));
-        this.loadAdditional(pkt.getTag(), lookupProvider);
-        super.onDataPacket(net, pkt, lookupProvider);
     }
 
     public int progressBurnCounterPX(int px) {
@@ -653,6 +723,15 @@ public abstract class VETileEntity extends BlockEntity implements MenuProvider {
     public void setSendsOutPower(boolean sendsOutPower) {
         this.sendsOutPower = sendsOutPower;
         this.setChanged();
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (this.level != null && this.level.isClientSide()
+                && this.getType() == VEBlocks.DIMENSIONAL_LASER.tile().get()) {
+            notifyLaserRemoved(this.worldPosition);
+        }
     }
 
     public AbstractRecipeProcessor getRecipeProcessor() {

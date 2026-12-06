@@ -23,13 +23,15 @@ import static com.veteam.voluminousenergy.util.recipe.VERecipeCodecs.REGISTRY_CO
 
 public class CombustibleFluidsData {
 
-    static final List<VERecipeCodecs.RegistryFluidValue> rawData = new ArrayList<>();
-    static HashMap<Fluid, Integer> combustibleFluidData = new HashMap<>();
+    // Replaced whole on each load so readers on another thread never see it half built.
+    private static volatile Map<Fluid, Integer> combustibleFluidData = Map.of();
 
-    //TODO I REALLY DON'T LIKE THE BUILDCACHE SPAM. TEST A FIX FOR CLIENT/SERVER BY CALLING IT AT THE END OF LOADDATA?
-
+    /**
+     * Loads the combustion fluid data from the server's data packs, replacing what was loaded before.
+     * Fluid tags are resolved here, so it runs after the server has bound them.
+     */
     public static void loadData(ResourceManager manager) {
-        resetCache();
+        Map<Fluid, Integer> data = new HashMap<>();
         ResourceLocation prefix = ResourceLocation.fromNamespaceAndPath("voluminousenergy", "fluid_data/combustion");
         Map<ResourceLocation, Resource> resourceLocations = manager.listResources(prefix.getPath(), s -> s.getPath().endsWith(".json"));
 
@@ -38,56 +40,40 @@ public class CombustibleFluidsData {
                 JsonElement jsonElement = JsonParser.parseReader(reader);
                 if (jsonElement != null) {
                     DataResult<VERecipeCodecs.RegistryFluidValue> result = REGISTRY_COMBUSTION_FLUID_CODEC.parse(JsonOps.INSTANCE, jsonElement);
-                    result.resultOrPartial(VoluminousEnergy.LOGGER::error)
-                            .ifPresent(rawData::add);
+                    result.resultOrPartial(VoluminousEnergy.LOGGER::error).ifPresent(entry -> {
+                        for (Fluid fluid : entry.getAsValuePair().fluids) {
+                            data.put(fluid, (int) entry.value());
+                        }
+                    });
                 }
             } catch (IOException e) {
                 VoluminousEnergy.LOGGER.error("Unable to read combustion fluid data ", e);
             }
         }
+        combustibleFluidData = Map.copyOf(data);
     }
 
     public static boolean isCombustible(FluidStack stack) {
-        buildCache();
         return combustibleFluidData.containsKey(stack.getFluid());
     }
 
     public static boolean isCombustible(Fluid fluid) {
-        buildCache();
         return combustibleFluidData.containsKey(fluid);
     }
 
     public static int getEnergyPerTick(FluidStack stack) {
-        buildCache();
         return combustibleFluidData.getOrDefault(stack.getFluid(), 0);
     }
 
     public static List<Fluid> getAllCombustibleFluids() {
-        buildCache();
         return new ArrayList<>(combustibleFluidData.keySet());
     }
 
-    private static void buildCache() {
-        if (!combustibleFluidData.isEmpty()) {
-            return;
-        }
-        for (VERecipeCodecs.RegistryFluidValue rawItem : rawData) {
-            for (Fluid fluid : rawItem.getAsValuePair().fluids) {
-                combustibleFluidData.put(fluid, (int) rawItem.value());
-            }
-        }
-    }
-
     public static HashMap<Fluid, Integer> getDataForNetworkTransfer() {
-        buildCache();
-        return combustibleFluidData;
+        return new HashMap<>(combustibleFluidData);
     }
 
     public static void updateFromPacket(HashMap<Fluid, Integer> data) {
-        combustibleFluidData = data;
-    }
-
-    private static void resetCache() {
-        combustibleFluidData.clear();
+        combustibleFluidData = Map.copyOf(data);
     }
 }
