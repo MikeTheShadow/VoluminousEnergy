@@ -19,6 +19,7 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.NotNull;
 
@@ -109,9 +110,16 @@ public class SawmillRecipe extends VERecipe {
     @Override
     public List<FluidStack> getOutputFluids() {
         if (this.isLogRecipe && Config.SAWMILL_ALLOW_NON_SAWMILL_RECIPE_LOGS_TO_BE_SAWED.get()) {
+            int amount = Config.SAWMILL_FLUID_AMOUNT.get();
+            if (amount <= 0) {
+                return List.of();
+            }
             ResourceLocation fluidLocation = ResourceLocation.parse(Config.SAWMILL_FLUID_LOCATION.get());
             Fluid outputFluid = BuiltInRegistries.FLUID.get(fluidLocation);
-            return List.of(new FluidStack(outputFluid, Config.SAWMILL_FLUID_AMOUNT.get()));
+            if (outputFluid.isSame(Fluids.EMPTY)) {
+                return List.of();
+            }
+            return List.of(new FluidStack(outputFluid, amount));
         }
         return super.getOutputFluids();
     }

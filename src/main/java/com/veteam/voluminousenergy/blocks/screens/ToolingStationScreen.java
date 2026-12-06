@@ -72,8 +72,7 @@ public class ToolingStationScreen extends VEContainerScreen<VEContainer> {
         if (tileEntity != null) {
 
             boolean lightArrow = tileEntity.getRecipeProcessor() instanceof ToolingStationProcessor
-                    && tileEntity.getInventory().getStackInSlot(2).getItem() instanceof Multitool
-                    && !tileEntity.getFluidStackFromTank(0).isEmpty();
+                    && tileEntity.getInventory().getStackInSlot(2).getItem() instanceof Multitool;
 
             /*Note for this.blit below:
                 p_blit_1_ = starting x for blit on screen

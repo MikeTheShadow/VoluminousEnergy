@@ -38,7 +38,8 @@ public class ToolUtil {
      * vanilla checks whether the stack breaks, skipping absorption for creative-mode holders.
      */
     public static int damageSolariumItem(ItemStack stack, int amount, @Nullable LivingEntity entity) {
-        if (amount <= 0 || (entity != null && (entity.hasInfiniteMaterials() || (entity instanceof Player player && player.isCreative())))) {
+        if (amount <= 0 || !stack.isDamageableItem()
+                || (entity != null && (entity.hasInfiniteMaterials() || (entity instanceof Player player && player.isCreative())))) {
             return amount;
         }
         return absorbSolariumDamageAmount(stack, amount);

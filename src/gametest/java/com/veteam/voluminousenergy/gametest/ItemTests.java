@@ -1,6 +1,8 @@
 package com.veteam.voluminousenergy.gametest;
 
 import com.veteam.voluminousenergy.blocks.blocks.VEBlocks;
+import com.veteam.voluminousenergy.blocks.containers.iolisteners.ToolingStationSlotWithIOListening;
+import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
 import com.veteam.voluminousenergy.fluids.VEFluids;
 import com.veteam.voluminousenergy.items.VEItems;
 import com.veteam.voluminousenergy.items.tools.VETools;
@@ -15,6 +17,7 @@ import com.veteam.voluminousenergy.util.records.ChunkFluidData;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -30,6 +33,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.Unbreakable;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
@@ -76,6 +80,7 @@ public class ItemTests {
         tests.add(GameTestDefinition.of("item_ammonium_nitrate_underwater_and_saplings", 40, ItemTests::ammoniumNitrateUnderwaterAndSaplings));
         tests.add(GameTestDefinition.of("item_solarium_one_durability_all_tools_and_tooltip", 20, ItemTests::solariumOneDurabilityAllToolsAndTooltip));
         tests.add(GameTestDefinition.of("item_multitool_refuel_guards", 20, ItemTests::multitoolRefuelGuards));
+        tests.add(GameTestDefinition.of("item_audit_follow_up_fixes", 20, ItemTests::auditFollowUpFixes));
     }
 
     /**
@@ -196,7 +201,7 @@ public class ItemTests {
         VECodecs.CHUNK_FLUID_STREAM_CODEC.encode(chipBuf, chipData);
         VECodecs.CHUNK_FLUID_STREAM_CODEC.decode(chipBuf);
 
-        // Sneak scan with a full inventory leaves empty RFID chips untouched.
+        // Sneak scan with a full inventory and stack of 2 blank chips leaves them untouched.
         Player fullPlayer = helper.makeMockPlayer(GameType.SURVIVAL);
         fullPlayer.setShiftKeyDown(true);
         for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
@@ -208,6 +213,12 @@ public class ItemTests {
         fullScanner.useOn(new UseOnContext(fullPlayer, InteractionHand.MAIN_HAND, hit));
         helper.assertValueEqual(fullPlayer.getInventory().getItem(1).getCount(), 2,
                 "full-inventory scan consumed an empty RFID chip");
+
+        // Sneak scan with a full inventory and a single blank chip (count 1) writes in place.
+        fullPlayer.getInventory().setItem(1, new ItemStack(VEItems.RFID_CHIP.get(), 1));
+        fullScanner.useOn(new UseOnContext(fullPlayer, InteractionHand.MAIN_HAND, hit));
+        helper.assertTrue(fullPlayer.getInventory().getItem(1).has(VEDataComponents.CHUNK_FLUID_DATA),
+                "full-inventory scan with single blank RFID chip did not write in place");
         GameTestLog.pass(helper, "item_fluid_scanner_depleted_chunk_rfid_and_full_inv", "");
     }
 
@@ -261,7 +272,7 @@ public class ItemTests {
             helper.assertTrue(tallestBirch >= 8, "none of 5 Super Birch trials exceeded normal Birch max height 7 (max was " + tallestBirch + ")");
 
             // 1x1 Mangrove Propagule -> Mangrove tree (roots/log placed, propagule gone)
-            prepareDirtPad(level, pad, 4);
+            prepareDirtPad(level, pad, 6);
             level.setBlock(pad.above(), Blocks.MANGROVE_PROPAGULE.defaultBlockState(), Block.UPDATE_ALL);
             useAmmoniumBucket(level, pad.above());
             helper.assertFalse(level.getBlockState(pad.above()).is(Blocks.MANGROVE_PROPAGULE),
@@ -467,5 +478,52 @@ public class ItemTests {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /**
+     * Covers audit follow-up item fixes: AmmoniumNitrateBucket offhand crop return, UNBREAKABLE
+     * Solarium sheath preservation, and BitItem custom component preservation on Tooling Station
+     * unmount.
+     */
+    private static void auditFollowUpFixes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+
+        // 1. AmmoniumNitrateBucket used from offhand on Wheat returns empty bucket to offhand.
+        BlockPos farmlandPos = helper.absolutePos(new BlockPos(2, 1, 2));
+        BlockPos cropPos = farmlandPos.above();
+        level.setBlock(farmlandPos, Blocks.FARMLAND.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(cropPos, Blocks.WHEAT.defaultBlockState(), Block.UPDATE_ALL);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ItemStack bucket = new ItemStack(VEFluids.AMMONIUM_NITRATE_SOLUTION_BUCKET_REG.get());
+        player.setItemInHand(InteractionHand.OFF_HAND, bucket);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(cropPos), Direction.UP, cropPos, false);
+        bucket.useOn(new UseOnContext(player, InteractionHand.OFF_HAND, hit));
+        helper.assertTrue(player.getOffhandItem().is(Items.BUCKET),
+                "AmmoniumNitrateBucket used from offhand did not return empty bucket to offhand: " + player.getOffhandItem());
+
+        // 2. UNBREAKABLE Solarium Pickaxe does not drain sheath hits on hurtAndBreak.
+        ItemStack pickaxe = new ItemStack(VETools.SOLARIUM_PICKAXE.get());
+        pickaxe.set(DataComponents.UNBREAKABLE, new Unbreakable(true));
+        pickaxe.set(VEDataComponents.SOLARIUM_DURABILITY_BONUS, 5);
+        pickaxe.hurtAndBreak(1, level, null, item -> {});
+        helper.assertValueEqual(pickaxe.get(VEDataComponents.SOLARIUM_DURABILITY_BONUS), 5,
+                "UNBREAKABLE Solarium Pickaxe drained sheath hits");
+
+        // 3. ToolingStationSlotWithIOListening preserves custom names on unmounted BitItems.
+        VETileEntity station = MachineKit.place(helper, new BlockPos(2, 1, 2), VEBlocks.TOOLING_STATION.block().get());
+        ItemStack renamedBit = new ItemStack(VEMultitoolItems.SOLARIUM_DRILL_BIT.get());
+        renamedBit.set(DataComponents.CUSTOM_NAME, Component.literal("Lucky Drill"));
+        ItemStack multitool = new ItemStack(VEMultitoolItems.MULTI_TOOL.get());
+        station.getInventory().setStackInSlot(2, multitool);
+        station.getInventory().setStackInSlot(3, renamedBit);
+        ToolingStationSlotWithIOListening listener = new ToolingStationSlotWithIOListening();
+        listener.onRemoved(station.getInventory(), 2, 1, false);
+        List<ItemStack> savedBits = station.getInventory().getStackInSlot(2)
+                .getOrDefault(VEDataComponents.ITEM_STACK_LIST_COMPONENT, List.of());
+        helper.assertValueEqual(savedBits.size(), 1, "unmounted Multitool bit count");
+        helper.assertValueEqual(savedBits.getFirst().get(DataComponents.CUSTOM_NAME), Component.literal("Lucky Drill"),
+                "BitItem custom name was stripped on Tooling Station unmount");
+
+        GameTestLog.pass(helper, "item_audit_follow_up_fixes", "");
     }
 }

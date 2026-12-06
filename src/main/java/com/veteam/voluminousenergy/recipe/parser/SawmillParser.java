@@ -98,7 +98,10 @@ public class SawmillParser extends BasicParser {
             boolean dustValid = dustOutput.isEmpty() ||
                     (ItemStack.isSameItemSameComponents(dustOutput, recipe.getResult(0)) && dustOutput.getCount() + recipe.getResultCount(0) <= dustOutput.getMaxStackSize());
 
-            return plankValid && dustValid && tile.getRelationalTank(0).canInsertOutputFluid(recipe, 0);
+            boolean fluidValid = recipe.getOutputFluids().isEmpty()
+                    || tile.getRelationalTank(0).canInsertOutputFluid(recipe, 0);
+
+            return plankValid && dustValid && fluidValid;
         }
         return super.canCompleteRecipe(tile);
     }
@@ -111,11 +114,13 @@ public class SawmillParser extends BasicParser {
                 return;
             }
             ItemStack dust = recipe.getResult(0);
-            FluidStack stack = recipe.getOutputFluid(0);
             tile.getInventory().extractItem(0, Config.SAWMILL_LOG_CONSUMPTION_RATE.get(), false);
             tile.getInventory().insertItem(1, plank.copy(), false);
             tile.getInventory().insertItem(2, dust.copy(), false);
-            tile.getRelationalTank(0).fillTank(stack.copy());
+            if (!recipe.getOutputFluids().isEmpty()) {
+                FluidStack stack = recipe.getOutputFluid(0);
+                tile.getRelationalTank(0).fillTank(stack.copy());
+            }
             return;
         }
         super.completeRecipe(tile);

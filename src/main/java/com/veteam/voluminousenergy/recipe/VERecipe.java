@@ -23,16 +23,16 @@ import java.util.Map;
 public abstract class VERecipe implements Recipe<RecipeInput> {
 
     List<VERecipeCodecs.RegistryIngredient> registryIngredients;
-    private List<FluidIngredient> fluidIngredientList = null;
+    private volatile List<FluidIngredient> fluidIngredientList = null;
     public List<VERecipeCodecs.RegistryFluidIngredient> registryFluidIngredients;
-    public List<FluidStack> fluidOutputList;
+    public volatile List<FluidStack> fluidOutputList;
     // Replaced whole on each update so the client and an integrated server never see it half built.
     private static volatile Map<RecipeType<?>, List<VERecipe>> recipeCache = Map.of();
 
-    private NonNullList<Ingredient> ingredients = null;
+    private volatile NonNullList<Ingredient> ingredients = null;
 
     public int processTime;
-    public List<ItemStack> results = new ArrayList<>();
+    public volatile List<ItemStack> results = new ArrayList<>();
 
     private ResourceLocation id;
 
@@ -163,14 +163,16 @@ public abstract class VERecipe implements Recipe<RecipeInput> {
     }
 
     public List<FluidIngredient> getFluidIngredients() {
-        if (fluidIngredientList == null) {
-            List<FluidIngredient> fluidIngredients = new ArrayList<>();
+        List<FluidIngredient> cached = this.fluidIngredientList;
+        if (cached == null) {
+            List<FluidIngredient> built = new ArrayList<>();
             for (VERecipeCodecs.RegistryFluidIngredient ingredient : registryFluidIngredients) {
-                fluidIngredients.add(ingredient.getIngredient());
+                built.add(ingredient.getIngredient());
             }
-            this.fluidIngredientList = fluidIngredients;
+            cached = List.copyOf(built);
+            this.fluidIngredientList = cached;
         }
-        return fluidIngredientList;
+        return cached;
     }
 
     public FluidIngredient getFluidIngredient(int slot) {
@@ -191,15 +193,16 @@ public abstract class VERecipe implements Recipe<RecipeInput> {
 
     @Override
     public @NotNull NonNullList<Ingredient> getIngredients() {
-
-        if (ingredients == null) {
-            ingredients = NonNullList.create();
+        NonNullList<Ingredient> cached = this.ingredients;
+        if (cached == null) {
+            NonNullList<Ingredient> built = NonNullList.create();
             for (VERecipeCodecs.RegistryIngredient ingredient : registryIngredients) {
-                ingredients.add(ingredient.getIngredient());
+                built.add(ingredient.getIngredient());
             }
+            this.ingredients = built;
+            cached = built;
         }
-
-        return ingredients;
+        return cached;
     }
 
     public void setIngredients(NonNullList<Ingredient> ingredients) {

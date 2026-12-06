@@ -7,11 +7,15 @@ import com.veteam.voluminousenergy.tools.Config;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
+import net.neoforged.neoforge.items.IItemHandler;
 
 import java.util.List;
 
@@ -229,9 +233,18 @@ public class StorageTests {
         VETileEntity unit = MachineKit.place(helper, MACHINE, VEBlocks.DISTILLATION_UNIT.block().get());
         MachineKit.setTankSide(unit, 0, false);
         helper.runAfterDelay(2, () -> {
-            int accepted = fill(MachineKit.fluids(helper, MACHINE, Direction.DOWN), VEFluids.CRUDE_OIL_REG.get(), 1000);
+            IFluidHandler fluids = MachineKit.fluids(helper, MACHINE, Direction.DOWN);
+            helper.assertFalse(fluids.isFluidValid(0, new FluidStack(VEFluids.CRUDE_OIL_REG.get(), 1000)),
+                    "disabled tank side reported valid to isFluidValid");
+            int accepted = fill(fluids, VEFluids.CRUDE_OIL_REG.get(), 1000);
             GameTestLog.value(name, "accepted", accepted);
             helper.assertValueEqual(accepted, 0, "crude oil accepted through a disabled side");
+
+            IItemHandler downItems = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(MACHINE), Direction.DOWN);
+            if (downItems != null) {
+                helper.assertFalse(downItems.isItemValid(1, new ItemStack(Items.BUCKET)),
+                        "bucket output slot reported valid to MultiSlotWrapper.isItemValid");
+            }
             GameTestLog.pass(helper, name, "");
         });
     }
