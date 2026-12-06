@@ -65,8 +65,9 @@ public class ToolingStationSlotWithIOListening implements SlotWithIOListener {
         multitool.set(VEDataComponents.TOOL_TIER, 0);
         List<ItemStack> bits = new ArrayList<>(multitool.getOrDefault(VEDataComponents.ITEM_STACK_LIST_COMPONENT, List.of()));
         for (int slot = FIRST_BIT_SLOT; slot <= LAST_BIT_SLOT; slot++) {
-            if (handler.getResource(slot).getItem() instanceof BitItem bitItem) {
-                bits.add(new ItemStack(bitItem, 1));
+            ItemStack bitStack = handler.getStack(slot);
+            if (bitStack.getItem() instanceof BitItem) {
+                bits.add(bitStack.copyWithCount(1));
                 handler.setStack(slot, ItemStack.EMPTY);
             }
         }

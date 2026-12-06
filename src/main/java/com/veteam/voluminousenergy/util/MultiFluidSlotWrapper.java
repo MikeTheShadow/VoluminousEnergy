@@ -74,7 +74,8 @@ public class MultiFluidSlotWrapper implements ResourceHandler<FluidResource> {
         if (tank < 0 || tank >= tanks.size()) {
             return false;
         }
-        return acceptsFluid(tileEntity, tanks.get(tank), resource.toStack(1));
+        VERelationalTank relationalTank = tanks.get(tank);
+        return isSideEnabled(relationalTank) && acceptsFluid(tileEntity, relationalTank, resource.toStack(1));
     }
 
     /**
@@ -98,7 +99,7 @@ public class MultiFluidSlotWrapper implements ResourceHandler<FluidResource> {
 
         int recipePos = relationalTank.getRecipePos();
         List<VERecipe> recipes = basicProcessor.getPotentialRecipes();
-        if (recipes.isEmpty()) {
+        if (basicProcessor.isRecipeDirty() || recipes.isEmpty()) {
             recipes = VERecipe.getPotentialRecipes(tileEntity);
         }
         for (VERecipe recipe : recipes) {

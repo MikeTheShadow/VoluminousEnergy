@@ -2,8 +2,8 @@ package com.veteam.voluminousenergy.blocks.blocks;
 
 import com.veteam.voluminousenergy.blocks.blocks.machines.VEFaceableMachineBlock;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntities;
+import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
 import com.veteam.voluminousenergy.datagen.VETagDataGenerator;
-import com.veteam.voluminousenergy.util.VEClientSide;
 import com.veteam.voluminousenergy.util.VERegistryHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -47,7 +47,7 @@ public class DimensionalLaserBlock extends VEFaceableMachineBlock {
     @Override
     public void destroy(@NotNull LevelAccessor levelAccessor, @NotNull BlockPos blockPos, @NotNull BlockState blockState) {
         if (levelAccessor.isClientSide()) {
-            VEClientSide.stopLaserSounds(blockPos);
+            VETileEntity.notifyLaserRemoved(blockPos);
         }
         super.destroy(levelAccessor, blockPos, blockState);
     }

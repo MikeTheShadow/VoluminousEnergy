@@ -59,8 +59,19 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 public abstract class VETileEntity extends BlockEntity implements MenuProvider {
+
+    private static volatile Consumer<BlockPos> onLaserRemoved = pos -> {};
+
+    public static void setOnLaserRemoved(Consumer<BlockPos> listener) {
+        onLaserRemoved = listener != null ? listener : pos -> {};
+    }
+
+    public static void notifyLaserRemoved(BlockPos pos) {
+        onLaserRemoved.accept(pos);
+    }
 
     VEItemStackHandler inventory;
     private final RecipeType<? extends Recipe<?>> recipeType;
@@ -721,7 +732,7 @@ public abstract class VETileEntity extends BlockEntity implements MenuProvider {
         super.setRemoved();
         if (this.level != null && this.level.isClientSide()
                 && this.getType() == VEBlocks.DIMENSIONAL_LASER.tile().get()) {
-            VEClientSide.stopLaserSounds(this.worldPosition);
+            notifyLaserRemoved(this.worldPosition);
         }
     }
 

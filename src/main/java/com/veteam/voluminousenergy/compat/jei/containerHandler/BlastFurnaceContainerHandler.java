@@ -19,6 +19,9 @@ import java.util.List;
 public class BlastFurnaceContainerHandler implements IGuiContainerHandler<BlastFurnaceScreen> {
     @Override
     public @NotNull Collection<IGuiClickableArea> getGuiClickableAreas(@NotNull BlastFurnaceScreen containerScreen, double guiMouseX, double guiMouseY) {
+        if (!containerScreen.isStructureValid()) {
+            return List.of();
+        }
         List<IGuiClickableArea> areas = new ArrayList<>();
         areas.add(new IGuiClickableArea() {
             @Override

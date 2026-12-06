@@ -44,8 +44,8 @@ public class GeneratorProcessor extends BasicProcessor {
             BasicParser parser = this.selectedRecipe.getParser();
             parser.completeRecipe(tile);
             tile.getEnergy().setProduction(veEnergyRecipe.getEnergyPerTick() / divisor);
-            tile.setData(VEAttachments.COUNTER_LENGTH,
-                    new CounterLength(veEnergyRecipe.getProcessTime(), veEnergyRecipe.getProcessTime()));
+            int processTime = Math.max(1, veEnergyRecipe.getProcessTime());
+            tile.setData(VEAttachments.COUNTER_LENGTH, new CounterLength(processTime, processTime));
             tile.setLit(true);
             return true;
         }
@@ -73,9 +73,11 @@ public class GeneratorProcessor extends BasicProcessor {
 
     @Override
     public boolean completeRecipe(VETileEntity tile) {
+        if (!processRecipe(tile)) {
+            return false;
+        }
         tile.getEnergy().setProduction(0);
         tile.setLit(false);
-        tickCounter(tile,tile.getData(VEAttachments.COUNTER_LENGTH));
         return true;
     }
 

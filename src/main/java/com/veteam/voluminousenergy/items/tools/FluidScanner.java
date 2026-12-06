@@ -88,37 +88,34 @@ public class FluidScanner extends Item {
             }
 
             PlayerInventoryWrapper inventory = PlayerInventoryWrapper.of(player);
-            int freeSlot = player.getInventory().getFreeSlot();
-
-            if (freeSlot == -1) {
-                player.sendSystemMessage(TextUtil.translateString(ChatFormatting.RED, "text.voluminousenergy.rfid.inventory_full"));
-                return InteractionResult.SUCCESS_SERVER;
-            } else {
-                for (int slot = 0; slot < inventory.size(); slot++) {
-                    ItemResource chip = inventory.getResource(slot);
-                    if (chip.getItem() instanceof RFIDChip) {
-
-                        ChunkFluidData data = chip.toStack().get(VEDataComponents.CHUNK_FLUID_DATA);
-
-                        if (data == null) {
-                            ItemStack dataStack = new ItemStack(VEItems.RFID_CHIP.get(), 1);
-                            data = new ChunkFluidData(chunkAccess.getPos().x(),
-                                    chunkAccess.getPos().z(), chipFluids(chunkFluid));
-                            dataStack.set(VEDataComponents.CHUNK_FLUID_DATA, data);
-                            try (Transaction transaction = Transaction.openRoot()) {
-                                inventory.extract(slot, chip, 1, transaction);
-                                inventory.insert(freeSlot, ItemResource.of(dataStack), 1, transaction);
-                                transaction.commit();
-                            }
-                            player.sendSystemMessage(TextUtil.translateString(ChatFormatting.GREEN, "text.voluminousenergy.rfid.write_success"));
-                        } else {
-                            continue;
-                        }
-                        return InteractionResult.SUCCESS_SERVER;
-                    }
+            int blankSlot = -1;
+            for (int slot = 0; slot < inventory.size(); slot++) {
+                ItemResource chip = inventory.getResource(slot);
+                if (chip.getItem() instanceof RFIDChip && chip.toStack().get(VEDataComponents.CHUNK_FLUID_DATA) == null) {
+                    blankSlot = slot;
+                    break;
                 }
             }
-            player.sendSystemMessage(TextUtil.translateString(ChatFormatting.RED, "text.voluminousenergy.fluid_scanner.needs_empty_rfid"));
+            if (blankSlot == -1) {
+                player.sendSystemMessage(TextUtil.translateString(ChatFormatting.RED, "text.voluminousenergy.fluid_scanner.needs_empty_rfid"));
+                return InteractionResult.SUCCESS_SERVER;
+            }
+
+            ItemResource blankChip = inventory.getResource(blankSlot);
+            ItemStack dataStack = new ItemStack(VEItems.RFID_CHIP.get(), 1);
+            ChunkFluidData data = new ChunkFluidData(chunkAccess.getPos().x(),
+                    chunkAccess.getPos().z(), chipFluids(chunkFluid));
+            dataStack.set(VEDataComponents.CHUNK_FLUID_DATA, data);
+
+            try (Transaction transaction = Transaction.openRoot()) {
+                inventory.extract(blankSlot, blankChip, 1, transaction);
+                if (inventory.insert(ItemResource.of(dataStack), 1, transaction) != 1) {
+                    player.sendSystemMessage(TextUtil.translateString(ChatFormatting.RED, "text.voluminousenergy.rfid.inventory_full"));
+                    return InteractionResult.SUCCESS_SERVER;
+                }
+                transaction.commit();
+            }
+            player.sendSystemMessage(TextUtil.translateString(ChatFormatting.GREEN, "text.voluminousenergy.rfid.write_success"));
             return InteractionResult.SUCCESS_SERVER;
         }
 

@@ -313,6 +313,8 @@ public class StorageTests {
      */
     private static void nestedTransactionAbort(GameTestHelper helper) {
         VETileEntity unit = MachineKit.place(helper, MACHINE, VEBlocks.DISTILLATION_UNIT.block().get());
+        enableTankSides(unit);
+        unit.tick();
         String before = MachineKit.describe(unit);
         try (Transaction outer = Transaction.openRoot()) {
             try (Transaction inner = Transaction.open(outer)) {
@@ -328,9 +330,9 @@ public class StorageTests {
         ResourceHandler<ItemResource> items = MachineKit.capability(helper, Capabilities.Item.BLOCK, MACHINE, Direction.UP);
         ResourceHandler<FluidResource> fluids = MachineKit.capability(helper, Capabilities.Fluid.BLOCK, MACHINE, Direction.DOWN);
         EnergyHandler energy = MachineKit.capability(helper, Capabilities.Energy.BLOCK, MACHINE, Direction.UP);
-        items.insert(ItemResource.of(Items.BUCKET), 1, transaction);
-        fluids.insert(FluidResource.of(VEFluids.CRUDE_OIL_REG.get()), 1000, transaction);
-        energy.insert(1000, transaction);
+        helper.assertTrue(items.insert(ItemResource.of(Items.BUCKET), 1, transaction) > 0, "bucket insert was refused");
+        helper.assertTrue(fluids.insert(FluidResource.of(VEFluids.CRUDE_OIL_REG.get()), 1000, transaction) > 0, "crude oil insert was refused");
+        helper.assertTrue(energy.insert(1000, transaction) > 0, "energy insert was refused");
     }
 
     /**
@@ -674,9 +676,17 @@ public class StorageTests {
         unit.updateTankPacketFromGui(false, unit.getRelationalTank(0).getSlotNum());
         helper.runAfterDelay(2, () -> {
             ResourceHandler<FluidResource> fluids = MachineKit.capability(helper, Capabilities.Fluid.BLOCK, MACHINE, Direction.DOWN);
+            helper.assertFalse(fluids.isValid(0, FluidResource.of(VEFluids.CRUDE_OIL_REG.get())),
+                    "disabled tank side reported valid to isValid");
             int accepted = fill(fluids, VEFluids.CRUDE_OIL_REG.get(), 1000);
             GameTestLog.value(name, "accepted", accepted);
             GameTestLog.assertEqual(helper, accepted, 0, "crude oil accepted through a disabled side");
+
+            ResourceHandler<ItemResource> downItems = helper.getLevel().getCapability(Capabilities.Item.BLOCK, helper.absolutePos(MACHINE), Direction.DOWN);
+            if (downItems != null) {
+                helper.assertFalse(downItems.isValid(1, ItemResource.of(Items.BUCKET)),
+                        "bucket output slot reported valid to MultiSlotWrapper.isValid");
+            }
             GameTestLog.pass(helper, name, "");
         });
     }

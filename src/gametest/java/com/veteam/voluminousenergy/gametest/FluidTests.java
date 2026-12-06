@@ -416,6 +416,19 @@ public class FluidTests {
             rfna.defaultBlockState().entityInside(helper.getLevel(), absPos, shortPig, InsideBlockEffectApplier.NOOP, true);
             int fireTicks = shortPig.getRemainingFireTicks();
             helper.assertTrue(fireTicks > 0 && fireTicks <= 10, "short fire duration 10 produced " + fireTicks + " fire ticks");
+
+            Pig twentyPig = helper.spawnWithNoFreeWill(EntityTypes.PIG, SHAFT);
+            Config.ACID_FIRE_DURATION.set(20);
+            rfna.defaultBlockState().entityInside(helper.getLevel(), absPos, twentyPig, InsideBlockEffectApplier.NOOP, false);
+            helper.assertValueEqual(twentyPig.getRemainingFireTicks(), 21,
+                    "fire duration 20 did not set target ticks to 21 to preserve afterburn");
+
+            Pig burningPig = helper.spawnWithNoFreeWill(EntityTypes.PIG, SHAFT);
+            Config.ACID_FIRE_DURATION.set(80);
+            burningPig.setRemainingFireTicks(100);
+            rfna.defaultBlockState().entityInside(helper.getLevel(), absPos, burningPig, InsideBlockEffectApplier.NOOP, false);
+            helper.assertValueEqual(burningPig.getRemainingFireTicks(), 99,
+                    "already-burning mob at multiple of 20 was not nudged off onFire damage tick");
         } finally {
             Config.ACID_FIRE_DURATION.set(previous);
         }
