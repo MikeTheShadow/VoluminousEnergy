@@ -65,8 +65,7 @@ like vanilla drowning. A player killed by it SHALL show the death message "<play
 - **THEN** both take the same asphyxiation damage
 
 ### Requirement: Acids deal chemical burns
-Entities in an acid SHALL take damage of the type `voluminousenergy:acid` each time they can be hurt,
-scaled from the `Acid Damage` config value (default 3) by the acid's strength:
+Entities in an acid SHALL take damage of the type `voluminousenergy:acid` on the server each time they can be hurt, scaled from the `Acid Damage` config value (default 3) by the acid's strength:
 
 | Acid | Strength |
 |---|---|
@@ -74,11 +73,7 @@ scaled from the `Acid Damage` config value (default 3) by the acid's strength:
 | White Fuming Nitric Acid | 1.25× |
 | Red Fuming Nitric Acid | 1.5× |
 
-The acid damage type SHALL NOT be a fire damage type: Fire Resistance and fire immunity SHALL NOT
-prevent it, and armour SHALL reduce it like ordinary damage. Dropped items in an acid SHALL be destroyed,
-including items that survive fire and lava. Acids SHALL only harm entities in contact with the fluid.
-A player killed by acid SHALL show the death message "<player> was burned by acid", or "<player> was
-burned by acid while trying to escape <attacker>" when an attacker was involved.
+The acid damage type SHALL NOT be a fire damage type: Fire Resistance and fire immunity SHALL NOT prevent it, and armour SHALL reduce it like ordinary damage. Dropped items in an acid SHALL be destroyed, including items that survive fire and lava. Acids SHALL only harm entities in contact with the fluid, SHALL NOT apply damage on the client side, and SHALL NOT be treated as safely pathfindable by mobs. A player killed by acid SHALL show the death message "<player> was burned by acid", or "<player> was burned by acid while trying to escape <attacker>" when an attacker was involved.
 
 #### Scenario: Fire resistance in sulfuric acid
 - **WHEN** a survival player under a Potion of Fire Resistance wades into Sulfuric Acid with `Acid Damage` at 3
@@ -100,22 +95,35 @@ burned by acid while trying to escape <attacker>" when an attacker was involved.
 - **WHEN** a player stands on a block next to a pool of Red Fuming Nitric Acid without touching it
 - **THEN** they take no damage
 
+#### Scenario: Mob avoids pathfinding through acid
+- **WHEN** a zombie chases a player across a pool of Sulfuric Acid that has a dry path around it
+- **THEN** the zombie takes the dry path instead of wading through the acid
+
 ### Requirement: Fuming nitric acids ignite
-White and Red Fuming Nitric Acid SHALL also set entities in them on fire for the `Acid Fire Duration`
-config value, in ticks (default 80). Sulfuric Acid SHALL NOT set entities on fire.
+White and Red Fuming Nitric Acid SHALL also set non-fire-immune entities in them on fire on the server for the `Acid Fire Duration` config value, in ticks (default 80), refreshing only once fire ticks have ticked down by at least 20 ticks (or clamping the refresh threshold at 0 when `Acid Fire Duration` is below 20) so fire damage does not trigger every tick or override acid damage and death messages on unresisted mobs. When `Acid Fire Duration` is 0 or less, fuming nitric acids SHALL NOT ignite entities or reset their fire-immunity grace ticks. Fire-immune entities SHALL NOT be ignited, and Sulfuric Acid SHALL NOT set entities on fire.
 
 #### Scenario: Stepping into white fuming nitric acid
 - **WHEN** a player without Fire Resistance steps into White Fuming Nitric Acid and straight back out with `Acid Fire Duration` at 80
 - **THEN** they are on fire for about 4 seconds after leaving
+
+#### Scenario: Standing in fuming acid preserves acid damage and death message
+- **WHEN** a low-health mob without Fire Resistance stands in Red Fuming Nitric Acid until it dies
+- **THEN** fire ticks tick down naturally without `onFire` hits overriding the `voluminousenergy:acid` death message
+
+#### Scenario: Fuming acid fire disabled by config
+- **WHEN** `Acid Fire Duration` is set to 0 and a survival player stands in Red Fuming Nitric Acid
+- **THEN** the player takes acid damage, is not ignited, and retains their fire-immunity grace ticks
+
+#### Scenario: Fire-immune mob in fuming acid is not set on fire
+- **WHEN** a Blaze stands in White Fuming Nitric Acid
+- **THEN** it takes acid damage and is not set on fire
 
 #### Scenario: Sulfuric acid does not ignite
 - **WHEN** a player steps into Sulfuric Acid and straight back out
 - **THEN** they are not on fire
 
 ### Requirement: Mercury poisons
-An entity in Mercury SHALL receive Poison I, refreshed to the `Mercury Poison Duration` config value in
-ticks (default 100) while it stays in contact. Mercury SHALL NOT drown, burn, or set entities on fire.
-Entities immune to Poison, such as undead mobs, SHALL be unaffected.
+An entity in Mercury SHALL receive Poison I, refreshed to the `Mercury Poison Duration` config value in ticks (default 100) while it stays in contact, except when `Mercury Poison Duration` is 0 or less (which disables poisoning) or when the entity already has a higher-amplifier Poison effect. Mercury SHALL NOT drown, burn, or set entities on fire. Entities immune to Poison, such as undead mobs, SHALL be unaffected.
 
 #### Scenario: Wading in mercury
 - **WHEN** a survival player wades through Mercury and steps out
@@ -124,3 +132,7 @@ Entities immune to Poison, such as undead mobs, SHALL be unaffected.
 #### Scenario: No drowning in mercury
 - **WHEN** a player is held with their head inside Mercury
 - **THEN** their air bar does not drain
+
+#### Scenario: Mercury poison disabled by config
+- **WHEN** `Mercury Poison Duration` is set to 0 and a survival player stands in Mercury
+- **THEN** no Poison effect is applied
