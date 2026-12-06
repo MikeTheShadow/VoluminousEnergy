@@ -41,7 +41,7 @@ When sawing logs without a dedicated recipe, the Sawmill SHALL insert the fluid 
 ### Requirement: Sawmill saws stripped logs, refuses output-slot insertion, and JEI shows the logs it takes
 Generic log sawing SHALL accept and saw a stripped log exactly as it does the log it was stripped from, producing that log's planks, sawdust, and fluid. The Sawmill SHALL reject player or pipe insertion into its item output slots of anything other than the planks and sawdust it produces. When JEI is installed, the generic Sawmill log entry SHALL show each log and stripped log it takes paired with its own planks and SHALL be omitted when generic log sawing is disabled.
 
-#### Scenario: Stripped Oak Log in the Sawmill
+#### Scenario: Stripped Birch Log in the Sawmill
 - **WHEN** a hopper inserts a Stripped Birch Log into the Sawmill input slot and the Sawmill is powered
 - **THEN** the Sawmill accepts it and saws it into Birch Planks and Sawdust, the same as a Birch Log
 
