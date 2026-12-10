@@ -45,6 +45,7 @@ import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.Repairable;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -62,6 +63,7 @@ import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.common.ItemAbility;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
@@ -77,7 +79,8 @@ import java.util.function.Supplier;
 
 /**
  * Items: solid fuels, batteries, the multitool, and the Ammonium Nitrate Bucket (test plan T2.23 to
- * T2.28), animal fat drops, tool tiers, and the Solarium sheath (spec items/tools-and-loot).
+ * T2.28), animal fat drops, tool tiers, the Solarium sheath, and tool repair (spec
+ * items/tools-and-loot).
  */
 public class ItemTests {
     private static final int COWS = 20;
@@ -102,6 +105,7 @@ public class ItemTests {
         tests.add(GameTestDefinition.of("item_solarium_one_durability_all_tools_and_tooltip", 20, ItemTests::solariumOneDurabilityAllToolsAndTooltip));
         tests.add(GameTestDefinition.of("item_multitool_refuel_guards", 20, ItemTests::multitoolRefuelGuards));
         tests.add(GameTestDefinition.of("item_audit_follow_up_fixes", 20, ItemTests::auditFollowUpFixes));
+        tests.add(GameTestDefinition.of("item_tools_repair_with_their_material", 20, ItemTests::toolsRepairWithTheirMaterial));
     }
 
     private static Map<Supplier<? extends Item>, Integer> fuels() {
@@ -692,5 +696,34 @@ public class ItemTests {
                 "BitItem custom name was stripped on Tooling Station unmount");
 
         GameTestLog.pass(helper, "item_audit_follow_up_fixes", "");
+    }
+
+    /**
+     * Every repairable mod item has at least one repair item, each material's pickaxe repairs with its
+     * material, and an Aluminum Pickaxe refuses a Titanium Ingot.
+     */
+    private static void toolsRepairWithTheirMaterial(GameTestHelper helper) {
+        for (DeferredHolder<Item, ? extends Item> entry : VEItems.VE_ITEM_REGISTRY.getEntries()) {
+            Repairable repairable = new ItemStack(entry.get()).get(DataComponents.REPAIRABLE);
+            if (repairable == null) {
+                continue;
+            }
+            helper.assertTrue(repairable.items().size() > 0, entry.getId() + " has no repair items");
+        }
+
+        Map<Item, Item> repairItems = Map.of(
+                VETools.CARBON_PICKAXE.get(), VEItems.CARBON_BRICK.get(),
+                VETools.ALUMINUM_PICKAXE.get(), VEItems.ALUMINUM_INGOT.get(),
+                VETools.TITANIUM_PICKAXE.get(), VEItems.TITANIUM_INGOT.get(),
+                VETools.TUNGSTEN_PICKAXE.get(), VEItems.TUNGSTEN_INGOT.get(),
+                VETools.TUNGSTEN_STEEL_PICKAXE.get(), VEItems.TUNGSTEN_STEEL_INGOT.get(),
+                VETools.NIGHALITE_PICKAXE.get(), VEItems.NIGHALITE_INGOT.get(),
+                VETools.EIGHZO_PICKAXE.get(), VEItems.EIGHZO_INGOT.get(),
+                VETools.SOLARIUM_PICKAXE.get(), VEItems.SOLARIUM_INGOT.get());
+        repairItems.forEach((pickaxe, material) -> helper.assertTrue(
+                new ItemStack(pickaxe).isValidRepairItem(new ItemStack(material)), pickaxe + " does not repair with " + material));
+        helper.assertFalse(new ItemStack(VETools.ALUMINUM_PICKAXE.get()).isValidRepairItem(new ItemStack(VEItems.TITANIUM_INGOT.get())),
+                "an Aluminum Pickaxe repairs with a Titanium Ingot");
+        GameTestLog.pass(helper, "item_tools_repair_with_their_material", "");
     }
 }
