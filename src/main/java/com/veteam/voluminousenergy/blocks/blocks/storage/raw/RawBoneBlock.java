@@ -4,12 +4,12 @@ import com.veteam.voluminousenergy.blocks.blocks.VEBlock;
 import com.veteam.voluminousenergy.datagen.VETagDataGenerator;
 import com.veteam.voluminousenergy.util.VERegistryHelper;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 
 public class RawBoneBlock extends VEBlock {
     public RawBoneBlock() {
         super(Block.Properties.of().setId(VERegistryHelper.currentBlockId())
-                .sound(SoundType.BONE_BLOCK)
+                .sound(BlockSoundSets.BONE_BLOCK)
                 .strength(2F)
                 .requiresCorrectToolForDrops()
         );

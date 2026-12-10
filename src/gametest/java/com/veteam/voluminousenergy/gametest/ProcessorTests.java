@@ -345,7 +345,7 @@ public class ProcessorTests {
         });
         helper.runAfterDelay(6, () -> {
             FluidPumpData data = pump.getExistingData(VEAttachments.FLUID_PUMP).orElse(null);
-            helper.assertTrue(data != null && data.fluid().isSame(Fluids.WATER), "the Pump did not start on the Water: " + data);
+            helper.assertTrue(data != null && data.fluid() == Fluids.WATER, "the Pump did not start on the Water: " + data);
             helper.assertBlockPresent(Blocks.CHEST, chestPos);
             helper.assertTrue(chest.getItem(0).is(Items.DIAMOND), "the waterlogged Chest lost its contents");
             GameTestLog.pass(helper, "processor_pump_starts_late_and_spares_waterlogged_blocks", "");

@@ -1,6 +1,5 @@
 package com.veteam.voluminousenergy.tools.energy;
 
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
@@ -29,7 +28,7 @@ public class VEEnergyStorage extends SimpleEnergyHandler {
     }
 
     public void addEnergy(int energy) {
-        set((int) Mth.clamp((long) this.energy + energy, 0, capacity));
+        set(Math.clamp((long) this.energy + energy, 0, capacity));
     }
 
     public void consumeEnergy(int energy) {

@@ -5,8 +5,8 @@ import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
 import com.veteam.voluminousenergy.tools.buttons.VEIOButton;
 import com.veteam.voluminousenergy.tools.networking.packets.BatteryBoxSendOutPowerPacket.BatteryBoxSendOutPowerPayload;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -40,14 +40,14 @@ public class BatteryBoxSendOutPowerButton extends VEIOButton {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor matrixStack, int p_renderButton1, int p_renderButton2, float p_renderButton3) {
+    protected void extractContents(GuiGraphicsExtractor matrixStack) {
         if (!isHovered) u = 96;
         else u = 112;
 
         if (!sendOutPower) v = 178;
         else v = 166;
 
-        matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI_TOOLS, getX(), getY(), this.u, this.v, this.width, this.height, 256, 256);
+        matrixStack.blit(GuiPipeline.TEXTURED, GUI_TOOLS, getX(), getY(), this.u, this.v, this.width, this.height, 256, 256);
     }
 
     private void cycle() {

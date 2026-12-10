@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.inventory.Slot.Section;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -48,7 +49,7 @@ public class VEContainerFactory {
                 for (int i = 0; i < slots.size(); i++) {
                     if (i == upgradeSlotId) {
                         Slot slot = slots.get(i);
-                        addSlot(new VESlot(h, slot.index, slot.x, slot.y, true, slot.listener, isClientSide));
+                        addSlot(new VESlot(h, slot.index, slot.x, slot.y, true, slot.listener, isClientSide, Section.CONTAINER));
                         continue;
                     }
                     if (i >= this.tileEntity.getSlotManagers().size()) {
@@ -58,9 +59,18 @@ public class VEContainerFactory {
                     SlotType slotType = this.tileEntity.getSlotManagers().get(i).getSlotType();
                     boolean isOutput = (slotType == SlotType.FLUID_OUTPUT || slotType == SlotType.OUTPUT);
                     Slot slot = slots.get(i);
-                    addSlot(new VESlot(h, slot.index, slot.x, slot.y, !isOutput, slot.listener, isClientSide));
+                    addSlot(new VESlot(h, slot.index, slot.x, slot.y, !isOutput, slot.listener, isClientSide, sectionOf(slotType)));
                 }
             }
+        };
+    }
+
+    // The section only orders slot interaction and narration.
+    private static Section sectionOf(SlotType slotType) {
+        return switch (slotType) {
+            case INPUT -> Section.INPUT;
+            case OUTPUT -> Section.RESULT;
+            default -> Section.CONTAINER;
         };
     }
 
@@ -121,8 +131,8 @@ public class VEContainerFactory {
         private final @Nullable SlotWithIOListener listener;
         private final boolean isClientSide;
 
-        public VESlot(VEItemStackHandler itemHandler, int index, int xPos, int yPos, boolean allowInsertion, @Nullable SlotWithIOListener listener, boolean isClientSide) {
-            super(itemHandler, itemHandler::set, index, xPos, yPos);
+        public VESlot(VEItemStackHandler itemHandler, int index, int xPos, int yPos, boolean allowInsertion, @Nullable SlotWithIOListener listener, boolean isClientSide, Section section) {
+            super(itemHandler, itemHandler::set, index, xPos, yPos, section);
             this.itemHandler = itemHandler;
             this.allowInsertion = allowInsertion;
             this.listener = listener;

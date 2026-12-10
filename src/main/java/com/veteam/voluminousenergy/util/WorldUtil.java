@@ -142,9 +142,9 @@ public class WorldUtil {
         double noise = DepositNoise.sample(serverLevel.getSeed(), pos.getX(), pos.getZ());
 
         // A climate value at or near 0 would make an empty deposit, which cannot be synced to clients.
-        if (fluid.isSame(Fluids.WATER) || fluid.isSame(Fluids.FLOWING_WATER)) {
+        if (fluid == Fluids.WATER) {
             return Math.max(1, Mth.abs(Mth.ceil((((float) noise + 1_000)) * sampledClimate.get(ClimateParameters.HUMIDITY))));
-        } else if (fluid.isSame(Fluids.LAVA) || fluid.isSame(Fluids.FLOWING_LAVA)) {
+        } else if (fluid == Fluids.LAVA) {
             return Math.max(1, Mth.abs(Mth.ceil((((float) noise + 1_000)) * sampledClimate.get(ClimateParameters.TEMPERATURE))));
         }
 

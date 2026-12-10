@@ -2,29 +2,18 @@ package com.veteam.voluminousenergy.items.tools.multitool.bits;
 
 import com.veteam.voluminousenergy.items.VEItem;
 import com.veteam.voluminousenergy.util.VERegistryHelper;
-import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.component.Tool;
-import net.minecraft.world.level.block.Block;
 
 import java.util.List;
 
 public class BitItem extends VEItem {
     private final BitItemData bitItemData;
-    private final Tool tool;
 
     public BitItem(BitItemData bit, String registryName, Item.Properties itemProperties) {
         super(itemProperties.setId(VERegistryHelper.currentItemId()));
         this.bitItemData = bit;
-        // Matches the Tool component ToolMaterial.applyToolProperties sets on item properties.
-        HolderGetter<Block> registrationLookup = BuiltInRegistries.acquireBootstrapRegistrationLookup(BuiltInRegistries.BLOCK);
-        this.tool = new Tool(
-                List.of(Tool.Rule.minesAndDrops(registrationLookup.getOrThrow(bit.getMineableBlocks()), bit.getTier().speed())),
-                1.0F,
-                1,
-                true
-        );
         setRegistryName(registryName);
     }
 
@@ -32,8 +21,17 @@ public class BitItem extends VEItem {
         return this.bitItemData;
     }
 
+    /**
+     * Returns the rule set {@code ToolMaterial.applyToolProperties} gives a tool of this tier. It is
+     * built on each call because the mineable tag is only bound once a world's tags load.
+     */
     public Tool getTool() {
-        return this.tool;
+        return new Tool(
+                List.of(Tool.Rule.minesAndDrops(BuiltInRegistries.BLOCK.getOrThrow(bitItemData.getMineableBlocks()), bitItemData.getTier().speed())),
+                1.0F,
+                1,
+                true
+        );
     }
 
 }

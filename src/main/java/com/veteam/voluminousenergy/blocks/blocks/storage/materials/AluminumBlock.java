@@ -4,12 +4,12 @@ import com.veteam.voluminousenergy.blocks.blocks.VEBlock;
 import com.veteam.voluminousenergy.datagen.VETagDataGenerator;
 import com.veteam.voluminousenergy.util.VERegistryHelper;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 
 public class AluminumBlock extends VEBlock {
     public AluminumBlock() {
         super(Block.Properties.of().setId(VERegistryHelper.currentBlockId())
-                .sound(SoundType.METAL)
+                .sound(BlockSoundSets.METAL)
                 .strength(2F)
                 .requiresCorrectToolForDrops()
         );

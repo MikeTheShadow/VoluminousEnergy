@@ -13,8 +13,8 @@ public class NetheriteTankScreen extends TankScreen {
     }
 
     @Override
-    protected void extractLabels(@NotNull GuiGraphicsExtractor matrixStack, int mouseX, int mouseY) {
+    protected void extractLabels(@NotNull GuiGraphicsExtractor matrixStack) {
         TextUtil.renderShadowedText(matrixStack, this.font, TextUtil.translateVEBlock("netherite_tank"), 8, 6, WHITE_TEXT_STYLE);
-        super.extractLabels(matrixStack, mouseX, mouseY);
+        super.extractLabels(matrixStack);
     }
 }

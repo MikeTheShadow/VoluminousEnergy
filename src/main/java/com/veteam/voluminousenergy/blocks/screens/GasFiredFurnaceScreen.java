@@ -7,8 +7,8 @@ import com.veteam.voluminousenergy.tools.VERender;
 import com.veteam.voluminousenergy.util.TextUtil;
 import com.veteam.voluminousenergy.util.VEAttachments;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.Rect2i;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
@@ -36,10 +36,10 @@ public class GasFiredFurnaceScreen extends VEContainerScreen<VEContainer> {
     }
 
     @Override
-    protected void extractLabels(@NotNull GuiGraphicsExtractor matrixStack, int mouseX, int mouseY) {
+    protected void extractLabels(@NotNull GuiGraphicsExtractor matrixStack) {
         TextUtil.renderShadowedText(matrixStack, this.font, TextUtil.translateVEBlock("gas_fired_furnace"), 8, 6, WHITE_TEXT_STYLE);
         TextUtil.renderShadowedText(matrixStack, this.font, TextUtil.translateString("container.inventory"), 8, (this.imageHeight - 96 + 2), WHITE_TEXT_STYLE);
-        super.extractLabels(matrixStack, mouseX, mouseY);
+        super.extractLabels(matrixStack);
     }
 
     @Override
@@ -90,10 +90,10 @@ public class GasFiredFurnaceScreen extends VEContainerScreen<VEContainer> {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor matrixStack, int mouseX, int mouseY, float partialTicks) {
+    public void extractBackground(GuiGraphicsExtractor matrixStack) {
         int i = (this.width - this.imageWidth) / 2;
         int j = (this.height - this.imageHeight) / 2;
-        matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI, i, j, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
+        matrixStack.blit(GuiPipeline.TEXTURED, GUI, i, j, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
         final int flameHeight = 14;
         if (tileEntity != null) {
             int progress = tileEntity.progressProcessingCounterPX(9);
@@ -108,13 +108,13 @@ public class GasFiredFurnaceScreen extends VEContainerScreen<VEContainer> {
                 p_blit_5_ = width of the x for the blit to be drawn (make variable for progress illusion on the x)
                 p_blit_6_ = width of the y for the blit to be drawn (make variable for progress illusion of the y)
              */
-            matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI, i + 81, j + 31, 176, 0, progress, 17, 256, 256);
-            matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI, i + 54, j + (54 + (flameHeight - fuelProgress)), 176, 24 + (flameHeight - fuelProgress), flameHeight, fuelProgress, 256, 256);
+            matrixStack.blit(GuiPipeline.TEXTURED, GUI, i + 81, j + 31, 176, 0, progress, 17, 256, 256);
+            matrixStack.blit(GuiPipeline.TEXTURED, GUI, i + 54, j + (54 + (flameHeight - fuelProgress)), 176, 24 + (flameHeight - fuelProgress), flameHeight, fuelProgress, 256, 256);
 
             VERender.renderGuiTank(matrixStack, tileEntity.getLevel(), tileEntity.getBlockPos(), tileEntity.getFluidStackFromTank(0), tileEntity.getTankCapacity(0), i + 31, j + 18, 0, 12, 50);
             drawIOSideHelper();
         }
-        matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI_TOOLS, i + 153, j - 16, 0, 0, 18, 18, 256, 256);
+        matrixStack.blit(GuiPipeline.TEXTURED, GUI_TOOLS, i + 153, j - 16, 0, 0, 18, 18, 256, 256);
     }
 
 }

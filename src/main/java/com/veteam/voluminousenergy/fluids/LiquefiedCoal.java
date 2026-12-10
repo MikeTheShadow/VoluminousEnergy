@@ -11,11 +11,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.neoforged.neoforge.common.SoundActions;
-import net.neoforged.neoforge.fluids.BaseFlowingFluid;
-import net.neoforged.neoforge.fluids.FluidType;
 
 public class LiquefiedCoal {
     public static final Identifier LIQUEFIED_COAL_STILL_TEXTURE = Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "block/fluids/liquefied_coal_still");
@@ -24,18 +23,12 @@ public class LiquefiedCoal {
     public static Block.Properties stdProp = Block.Properties.of().setId(VERegistryHelper.currentBlockId()).noCollision().strength(100.0F).noLootTable().replaceable().pushReaction(PushReaction.POPPED).liquid();
 
     public static FlowingFluid LIQUEFIED_COAL;
-    public static FlowingFluid FLOWING_LIQUEFIED_COAL;
     public static VEFlowingFluidBlock LIQUEFIED_COAL_BLOCK;
     public static Item LIQUEFIED_COAL_BUCKET;
 
     public static FlowingFluid LiquefiedCoalFluid() {
-        LIQUEFIED_COAL = new BaseFlowingFluid.Source(LiquefiedCoal.properties);
+        LIQUEFIED_COAL = new VEFlowingFluid(LiquefiedCoal.properties, () -> LIQUEFIED_COAL_BLOCK, LiquefiedCoal.traits);
         return LIQUEFIED_COAL;
-    }
-
-    public static FlowingFluid FlowingLiquefiedCoalFluid() {
-        FLOWING_LIQUEFIED_COAL = new BaseFlowingFluid.Flowing(LiquefiedCoal.properties);
-        return FLOWING_LIQUEFIED_COAL;
     }
 
     public static VEFlowingFluidBlock FlowingLiquefiedCoalBlock() {
@@ -49,31 +42,18 @@ public class LiquefiedCoal {
     }
 
 
-    public static final VEFluidType LIQUEFIED_COAL_FLUID_TYPE = new VEFluidType(FluidType.Properties.create()
+    public static final VEFluidTraits traits = new VEFluidTraits(VEFluidPhysics.STICKY, 1200, 0x272727, LIQUEFIED_COAL_STILL_TEXTURE, LIQUEFIED_COAL_FLOWING_TEXTURE);
+
+    public static final Fluid.Properties properties = VEFlowingFluid.properties("liquefied_coal")
             .adjacentPathType(PathType.WATER)
-            .canConvertToSource(false)
             .canDrown(true)
             .canExtinguish(false)
             .canHydrate(false)
             .canPushEntity(false)
-            .canConvertToSource(false)
-            .canSwim(false)
-            .lightLevel(0)
-            .density(1200)
-            .temperature(300)
-            .viscosity(1000000)
-            .motionScale(0)
-            .fallDistanceModifier(0)
+            .lightEmission(0)
+            .fallDistanceMultiplier(0)
             .rarity(Rarity.COMMON)
             .supportsBoating(false)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY),
-            VEFluidPhysics.STICKY,
-            0x272727,
-            LIQUEFIED_COAL_STILL_TEXTURE,
-            LIQUEFIED_COAL_FLOWING_TEXTURE
-    );
-
-    public static final BaseFlowingFluid.Properties properties = new BaseFlowingFluid.Properties(() -> LIQUEFIED_COAL_FLUID_TYPE, () -> LIQUEFIED_COAL, () -> FLOWING_LIQUEFIED_COAL)
-            .block(() -> LIQUEFIED_COAL_BLOCK).bucket(() -> LIQUEFIED_COAL_BUCKET);
+            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY);
 }
 

@@ -80,7 +80,7 @@ public class OxidizerFluidsData {
     @Nullable
     private static OxidizerProperties getProperties(Fluid fluid) {
         for (var data : oxidizerFluidData.entrySet()) {
-            if (data.getKey().isSame(fluid)) {
+            if (data.getKey() == fluid) {
                 return data.getValue();
             }
         }

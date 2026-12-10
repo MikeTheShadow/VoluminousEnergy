@@ -342,7 +342,7 @@ public class StorageTests {
     private static void bucketSlots(GameTestHelper helper) {
         VETileEntity unit = MachineKit.place(helper, MACHINE, VEBlocks.DISTILLATION_UNIT.block().get());
         VEItemStackHandler inventory = unit.getInventory();
-        inventory.setStack(0, new ItemStack(VEFluids.CRUDE_OIL_REG.get().getBucket()));
+        inventory.setStack(0, new ItemStack(VEFluids.CRUDE_OIL_BUCKET_REG.get()));
         unit.getRelationalTank(1).getTank().setFluid(new FluidStack(VEFluids.NAPHTHA_REG.get(), VETileEntity.DEFAULT_TANK_CAPACITY));
         inventory.setStack(2, new ItemStack(Items.BUCKET));
         helper.succeedWhen(() -> {

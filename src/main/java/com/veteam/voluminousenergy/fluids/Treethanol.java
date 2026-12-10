@@ -11,11 +11,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.neoforged.neoforge.common.SoundActions;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
 public class Treethanol {
     public static final Identifier TREETHANOL_STILL_TEXTURE = Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "block/fluids/treethanol_still");
@@ -24,18 +23,12 @@ public class Treethanol {
     public static Block.Properties stdProp = Block.Properties.of().setId(VERegistryHelper.currentBlockId()).noCollision().strength(100.0F).noLootTable().replaceable().pushReaction(PushReaction.POPPED).liquid();
 
     public static FlowingFluid TREETHANOL;
-    public static FlowingFluid FLOWING_TREETHANOL;
     public static VEFlowingFluidBlock TREETHANOL_BLOCK;
     public static Item TREETHANOL_BUCKET;
 
     public static FlowingFluid TreethanolFluid() {
-        TREETHANOL = new BaseFlowingFluid.Source(Treethanol.properties);
+        TREETHANOL = new VEFlowingFluid(Treethanol.properties, () -> TREETHANOL_BLOCK, Treethanol.traits);
         return TREETHANOL;
-    }
-
-    public static FlowingFluid FlowingTreethanolFluid() {
-        FLOWING_TREETHANOL = new BaseFlowingFluid.Flowing(Treethanol.properties);
-        return FLOWING_TREETHANOL;
     }
 
     public static VEFlowingFluidBlock FlowingTreethanolBlock() {
@@ -48,30 +41,17 @@ public class Treethanol {
         return TREETHANOL_BUCKET;
     }
 
-    public static final VEFluidType TREETHANOL_FLUID_TYPE = new VEFluidType(FluidType.Properties.create()
+    public static final VEFluidTraits traits = new VEFluidTraits(VEFluidPhysics.THIN, 789, 0xBB9962, TREETHANOL_STILL_TEXTURE, TREETHANOL_FLOWING_TEXTURE);
+
+    public static final Fluid.Properties properties = VEFlowingFluid.properties("treethanol")
             .adjacentPathType(PathType.WATER)
-            .canConvertToSource(false)
             .canDrown(true)
             .canExtinguish(false)
             .canHydrate(false)
             .canPushEntity(false)
-            .canConvertToSource(false)
-            .canSwim(false)
-            .lightLevel(0)
-            .density(789)
-            .temperature(300)
-            .viscosity(1200)
-            .motionScale(0)
-            .fallDistanceModifier(0)
+            .lightEmission(0)
+            .fallDistanceMultiplier(0)
             .rarity(Rarity.COMMON)
             .supportsBoating(false)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY),
-            VEFluidPhysics.THIN,
-            0xBB9962,
-            TREETHANOL_STILL_TEXTURE,
-            TREETHANOL_FLOWING_TEXTURE
-    );
-
-    public static final BaseFlowingFluid.Properties properties = new BaseFlowingFluid.Properties(() -> TREETHANOL_FLUID_TYPE, () -> TREETHANOL, () -> FLOWING_TREETHANOL)
-            .block(() -> TREETHANOL_BLOCK).bucket(() -> TREETHANOL_BUCKET);
+            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY);
 }

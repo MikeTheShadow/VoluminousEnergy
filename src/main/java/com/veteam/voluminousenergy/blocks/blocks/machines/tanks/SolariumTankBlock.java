@@ -9,7 +9,7 @@ import com.veteam.voluminousenergy.util.VERegistryHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -22,7 +22,7 @@ public class SolariumTankBlock extends TankBlock implements EntityBlock {
 
     public SolariumTankBlock() {
         super(Properties.of().setId(VERegistryHelper.currentBlockId())
-                .sound(SoundType.METAL)
+                .sound(BlockSoundSets.METAL)
                 .strength(20.0f)
                 .lightLevel(l -> 0)
                 .requiresCorrectToolForDrops()

@@ -7,7 +7,7 @@ import com.veteam.voluminousenergy.tools.Config;
 import com.veteam.voluminousenergy.tools.VERender;
 import com.veteam.voluminousenergy.util.TextUtil;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
@@ -33,10 +33,10 @@ public class PumpScreen extends VEContainerScreen<VEContainer> {
     }
 
     @Override
-    protected void extractLabels(@NotNull GuiGraphicsExtractor matrixStack, int mouseX, int mouseY) {
+    protected void extractLabels(@NotNull GuiGraphicsExtractor matrixStack) {
         TextUtil.renderShadowedText(matrixStack, this.font, TextUtil.translateVEBlock("pump"), 8, 6, WHITE_TEXT_STYLE);
         TextUtil.renderShadowedText(matrixStack, this.font, TextUtil.translateString("container.inventory"), 8, (this.imageHeight - 96 + 2), WHITE_TEXT_STYLE);
-        super.extractLabels(matrixStack, mouseX, mouseY);
+        super.extractLabels(matrixStack);
     }
 
     @Override
@@ -65,10 +65,10 @@ public class PumpScreen extends VEContainerScreen<VEContainer> {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor matrixStack, int mouseX, int mouseY, float partialTicks) {
+    public void extractBackground(GuiGraphicsExtractor matrixStack) {
         int i = (this.width - this.imageWidth) / 2;
         int j = (this.height - this.imageHeight) / 2;
-        matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI, i, j, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
+        matrixStack.blit(GuiPipeline.TEXTURED, GUI, i, j, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
         if (tileEntity != null) {
             int power = menu.powerScreen(49);
 
@@ -80,7 +80,7 @@ public class PumpScreen extends VEContainerScreen<VEContainer> {
                 p_blit_5_ = width of the x for the blit to be drawn (make variable for progress illusion on the x)
                 p_blit_6_ = width of the y for the blit to be drawn (make variable for progress illusion of the y)
              */
-            matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI, i + 11, j + (16 + (49 - power)), 176, 24 + (49 - power), 12, power, 256, 256);
+            matrixStack.blit(GuiPipeline.TEXTURED, GUI, i + 11, j + (16 + (49 - power)), 176, 24 + (49 - power), 12, power, 256, 256);
 
             try {
                 VERender.renderGuiTank(matrixStack, tileEntity.getLevel(), tileEntity.getBlockPos(), tileEntity.getRelationalTank(0).getTank().getFluid(), tileEntity.getTankCapacity(0), i + 93, j + 18, 0, 12, 50);

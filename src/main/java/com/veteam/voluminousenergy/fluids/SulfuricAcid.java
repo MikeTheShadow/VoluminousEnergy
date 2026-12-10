@@ -11,11 +11,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.neoforged.neoforge.common.SoundActions;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
 public class SulfuricAcid {
     public static final Identifier SULFURIC_ACID_STILL_TEXTURE = Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "block/fluids/sulfuric_acid_still");
@@ -25,18 +24,12 @@ public class SulfuricAcid {
     public static final float ACID_STRENGTH = 1.0F;
 
     public static FlowingFluid SULFURIC_ACID;
-    public static FlowingFluid FLOWING_SULFURIC_ACID;
     public static AcidFlowingFluidBlock SULFURIC_ACID_BLOCK;
     public static Item SULFURIC_ACID_BUCKET;
 
     public static FlowingFluid SulfuricAcidFluid() {
-        SULFURIC_ACID = new BaseFlowingFluid.Source(SulfuricAcid.properties);
+        SULFURIC_ACID = new VEFlowingFluid(SulfuricAcid.properties, () -> SULFURIC_ACID_BLOCK, SulfuricAcid.traits);
         return SULFURIC_ACID;
-    }
-
-    public static FlowingFluid FlowingSulfuricAcidFluid() {
-        FLOWING_SULFURIC_ACID = new BaseFlowingFluid.Flowing(SulfuricAcid.properties);
-        return FLOWING_SULFURIC_ACID;
     }
 
     public static AcidFlowingFluidBlock FlowingSulfuricAcidBlock() {
@@ -50,31 +43,17 @@ public class SulfuricAcid {
     }
 
 
-    public static final VEFluidType SULFURIC_ACID_FLUID_TYPE = new VEFluidType(FluidType.Properties.create()
+    public static final VEFluidTraits traits = new VEFluidTraits(VEFluidPhysics.SYRUPY, 1830, 0xDDDE9A, SULFURIC_ACID_STILL_TEXTURE, SULFURIC_ACID_FLOWING_TEXTURE);
+
+    public static final Fluid.Properties properties = VEFlowingFluid.properties("sulfuric_acid")
             .adjacentPathType(PathType.FIRE)
-            .canConvertToSource(false)
             .canDrown(true)
             .canExtinguish(false)
             .canHydrate(false)
             .canPushEntity(false)
-            .canConvertToSource(false)
-            .canSwim(false)
-            .lightLevel(0)
-            .density(1830)
-            .temperature(300)
-            .viscosity(24600)
-            .motionScale(0)
-            .fallDistanceModifier(0)
+            .lightEmission(0)
+            .fallDistanceMultiplier(0)
             .rarity(Rarity.COMMON)
             .supportsBoating(false)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY),
-            VEFluidPhysics.SYRUPY,
-            0xDDDE9A,
-            SULFURIC_ACID_STILL_TEXTURE,
-            SULFURIC_ACID_FLOWING_TEXTURE
-    );
-
-    public static final BaseFlowingFluid.Properties properties = new BaseFlowingFluid.Properties(() -> SULFURIC_ACID_FLUID_TYPE, () -> SULFURIC_ACID, () -> FLOWING_SULFURIC_ACID)
-            .block(() -> SULFURIC_ACID_BLOCK).bucket(() -> SULFURIC_ACID_BUCKET);
-
+            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY);
 }

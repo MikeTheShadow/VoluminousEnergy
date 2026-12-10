@@ -18,7 +18,8 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.registries.datamaps.builtin.FluidTemperature;
+import net.neoforged.neoforge.registries.datamaps.builtin.NeoForgeDataMaps;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -140,11 +141,16 @@ public class IndustrialBlastingRecipe extends VERecipe {
     }
 
     public boolean isFluidHotEnough(Fluid fluid) {
-        return isFluidHotEnough(fluid.getFluidType());
+        return getTemperature(fluid) >= this.minimumHeat;
     }
 
-    public boolean isFluidHotEnough(FluidType fluidType) {
-        return fluidType.getTemperature() >= this.minimumHeat;
+    /**
+     * Returns the fluid's temperature in Kelvin from the fluid temperature data map, taking a fluid
+     * without an entry to be as warm as water.
+     */
+    public static int getTemperature(Fluid fluid) {
+        FluidTemperature temperature = BuiltInRegistries.FLUID.wrapAsHolder(fluid).getData(NeoForgeDataMaps.FLUID_TEMPERATURES);
+        return temperature == null ? FluidTemperature.WATER_TEMPERATURE : temperature.kelvin();
     }
 
 }

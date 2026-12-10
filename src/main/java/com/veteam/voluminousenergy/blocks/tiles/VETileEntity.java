@@ -15,7 +15,7 @@ import com.veteam.voluminousenergy.util.records.CounterLength;
 import com.veteam.voluminousenergy.util.tiles.CapabilityMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
@@ -138,7 +138,7 @@ public abstract class VETileEntity extends BlockEntity implements MenuProvider {
         ItemStack outputSlot = tank.getOutput();
         VEFluidTank outputTank = tank.getTank();
         VEItemStackHandler handler = getInventory();
-        Item bucket = outputTank.getFluid().getFluid().getBucket();
+        Item bucket = outputTank.getFluid().getFluid().getBucket(outputTank.getFluid()).getItem();
         if (inputSlot.getItem() == Items.BUCKET && outputTank.getFluidAmount() >= 1000 && inputSlot.getCount() > 0
                 && outputSlot.copy() == ItemStack.EMPTY && bucket != Items.AIR) {
 
@@ -306,7 +306,7 @@ public abstract class VETileEntity extends BlockEntity implements MenuProvider {
 
     @Nonnull
     @Override
-    public CompoundTag getUpdateTag(@NotNull HolderLookup.Provider registry) {
+    public CompoundTag getUpdateTag(@NotNull HolderGetter.Provider registry) {
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registry);
         this.saveAdditional(output);
         return output.buildResult();

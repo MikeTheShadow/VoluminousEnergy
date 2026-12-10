@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Runs the 26.3 port test plan in throwaway worlds.
+"""Runs the 26.4 port test plan in throwaway worlds.
 
-The plan is openspec/changes/port-to-26-3/test-plan.md. Every world, config file, and log this
+The tiers are those of design decision 8 in openspec/changes/port-to-26-4: static checks (t0),
+parity with 26.3 (t1), gametests (t2), worldgen surveys (t3), a 26.3 world opened on 26.4 (t4), and
+client screenshots (t5). Every world, config file, and log this
 script creates lives under the directory given with --dir. It never writes to runs/server,
 runs/client, or the worlds in them: servers and clients run with their working directory moved
 under --dir by a Gradle init script.
 
-Usage: autotest.py --dir DIR {snapshot,verify,t0,t1,t2,t3,t4,t5,report,all}
+Usage: autotest.py --dir DIR {snapshot,verify,t0,t1,t2,t3,t4,t4-capture,t5,report,all}
 """
 import argparse
 import hashlib
@@ -23,10 +25,9 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
-CHANGE = REPO / "openspec" / "changes" / "port-to-26-3"
 MODID = "voluminousenergy"
 SEED = "-4172144997902289642"
-DATA_PACK_FORMAT = 121
+DATA_PACK_FORMAT = 129
 STARTUP_CONFIG = Path("config") / MODID / f"{MODID}-startup.toml"
 RUNNING = []
 
@@ -81,10 +82,10 @@ def verify(directory: Path, results: Results):
 
 # Processes --------------------------------------------------------------------------------------
 
-def gradle(args, log: Path, extra_env=None, timeout=3600):
+def gradle(args, log: Path, extra_env=None, timeout=3600, repo=REPO):
     env = dict(os.environ, **(extra_env or {}))
     with open(log, "w") as out:
-        process = subprocess.run(["./gradlew", *args], cwd=REPO, stdout=out, stderr=subprocess.STDOUT, env=env, timeout=timeout)
+        process = subprocess.run(["./gradlew", *args], cwd=repo, stdout=out, stderr=subprocess.STDOUT, env=env, timeout=timeout)
     return process.returncode
 
 
@@ -359,7 +360,8 @@ def tier0(directory: Path, results: Results):
     check(results, "T0.3", not bad_json and not configs, "; ".join(bad_json + configs))
 
     removed = ["neoforge.items", "neoforge.energy", "fluids.capability", "FluidAction", "ConfiguredFeature",
-               "FeaturePlaceContext", "PerlinSimplexNoise", "CapabilityAdapters"]
+               "FeaturePlaceContext", "PerlinSimplexNoise", "CapabilityAdapters", "FluidType", "SoundType",
+               "BaseFlowingFluid.Source", "BaseFlowingFluid.Properties", "WorldGenerationContext", "isSame("]
     hits = []
     for path in (REPO / "src" / "main" / "java").rglob("*.java"):
         for number, line in enumerate(path.read_text().splitlines(), 1):
@@ -368,7 +370,7 @@ def tier0(directory: Path, results: Results):
             hits += [f"{path.name}:{number} {name}" for name in removed if name in line]
     check(results, "T0.4", not hits, "; ".join(hits[:20]))
 
-    base = subprocess.run(["git", "merge-base", "HEAD", "26.2-dev"], cwd=REPO, capture_output=True, text=True).stdout.strip()
+    base = subprocess.run(["git", "merge-base", "HEAD", "26.3-dev"], cwd=REPO, capture_output=True, text=True).stdout.strip()
     diff = subprocess.run(["git", "diff", base, "--", "src/main/java", "src/gametest/java"], cwd=REPO, capture_output=True, text=True).stdout
     added = [line[1:] for line in diff.splitlines() if line.startswith("+") and not line.startswith("+++")]
     untracked = subprocess.run(["git", "ls-files", "--others", "--exclude-standard", "src/main/java", "src/gametest/java"],
@@ -390,7 +392,7 @@ def tier0(directory: Path, results: Results):
             style.append(f"spaced dash: {code}")
     check(results, "T0.5", not style, "; ".join(style[:20]))
 
-    validate = subprocess.run(["openspec", "validate", "port-to-26-3", "--strict"], cwd=REPO, capture_output=True, text=True)
+    validate = subprocess.run(["openspec", "validate", "port-to-26-4", "--strict"], cwd=REPO, capture_output=True, text=True)
     check(results, "T0.6", validate.returncode == 0, validate.stdout.strip().splitlines()[-1] if validate.stdout.strip() else validate.stderr.strip())
 
 
@@ -417,17 +419,17 @@ def run_java_tool(source: Path, classpath, work: Path, args):
 
 def tier1(directory: Path, results: Results, old_neoform=None):
     tools = Path(__file__).resolve().parent / "t1"
-    new = neoform_directory("26.3")
-    old = old_neoform or neoform_directory("26.2")
+    new = neoform_directory(NEW_VERSION)
+    old = old_neoform or neoform_directory(OLD_VERSION)
     if old is None or new is None:
-        results.record("T1.1", "skip", "26.2 or 26.3 NeoForm workspace missing; run t4 first to build the 26.2 worktree")
+        results.record("T1.1", "skip", f"{OLD_VERSION} or {NEW_VERSION} NeoForm workspace missing; build {OLD_VERSION}-dev in this checkout first")
         results.record("T1.2", "skip", "same")
         return
     noise_json = REPO / "src" / "main" / "resources" / "data" / MODID / "worldgen" / "noise" / "petroleum_reservoir_boundary.json"
     worst = 0.0
     try:
         for seed in ("12345", "-987654321", SEED):
-            old_values = run_java_tool(tools / "OldNoise.java", vanilla_classpath(old), directory / "t1" / "old", [seed]).split()
+            old_values = run_java_tool(tools / "NewNoise.java", vanilla_classpath(old), directory / "t1" / "old", [seed, str(noise_json)]).split()
             new_values = run_java_tool(tools / "NewNoise.java", vanilla_classpath(new), directory / "t1" / "new", [seed, str(noise_json)]).split()
             if len(old_values) != len(new_values):
                 raise RuntimeError("sample counts differ")
@@ -438,7 +440,8 @@ def tier1(directory: Path, results: Results, old_neoform=None):
 
     classes = ["net/minecraft/util/RandomSource.java", "net/minecraft/world/level/levelgen/XoroshiroRandomSource.java",
                "net/minecraft/world/level/levelgen/LegacyRandomSource.java", "net/minecraft/world/level/levelgen/WorldgenRandom.java",
-               "net/minecraft/world/level/levelgen/PositionalRandomFactory.java"]
+               "net/minecraft/world/level/levelgen/PositionalRandomFactory.java", "net/minecraft/world/level/levelgen/synth/SimplexNoise.java",
+               "net/minecraft/world/level/levelgen/feature/LakeFeature.java"]
     differing = []
     for name in classes:
         sources = []
@@ -464,36 +467,33 @@ def method_body(source, name):
 
 
 def normalize_tracing(body):
-    body = body.replace("config.", "").replace("this.getRange()", "TUNNEL_RANGE")
+    body = body.replace("WorldGenerationContext", "VerticalAnchor.Context").replace("anchorContext", "context")
     return re.sub(r"\s+", " ", body).strip()
 
 
 def tunnel_parity(results, old, new):
-    """T1.3: the 26.3 cave feature traces tunnels with the 26.2 carver's code and unchanged vanilla helpers."""
-    carver = subprocess.run(["git", "show", "26.2-dev:src/main/java/com/veteam/voluminousenergy/world/carver/VEFluidCaveCarver.java"],
-                            cwd=REPO, capture_output=True, text=True).stdout
-    feature = (REPO / "src" / "main" / "java" / "com" / "veteam" / MODID / "world" / "feature" / "VEFluidCaveFeature.java").read_text()
+    """T1.3: the cave feature traces tunnels with the old version's code and unchanged height and size providers.
+
+    Mth.sin and Mth.cos are not compared: 26.4 changed them and tunnels take vanilla's new values.
+    """
+    path = f"src/main/java/com/veteam/{MODID}/world/feature/VEFluidCaveFeature.java"
+    before = subprocess.run(["git", "show", f"{OLD_VERSION}-dev:{path}"], cwd=REPO, capture_output=True, text=True).stdout
+    after = (REPO / path).read_text()
     differing = []
     for method in ("traceOutline", "traceTunnel", "tunnelThickness"):
-        old_body, new_body = method_body(carver, method), method_body(feature, method)
+        old_body, new_body = method_body(before, method), method_body(after, method)
         if old_body is None or new_body is None or normalize_tracing(old_body) != normalize_tracing(new_body):
             differing.append(method)
+
     def vanilla(neoform, name):
         return subprocess.run(["unzip", "-p", str(neoform / "steps" / "decompile" / "outputs.jar"), name], capture_output=True, text=True).stdout
 
-    for name in ["net/minecraft/util/valueproviders/UniformFloat.java", "net/minecraft/world/level/levelgen/heightproviders/UniformHeight.java"]:
-        sources = [vanilla(neoform, name) for neoform in (old, new)]
-        if not sources[0] or sources[0] != sources[1]:
+    for name, method in [("net/minecraft/util/valueproviders/UniformFloat.java", "sample"),
+                         ("net/minecraft/world/level/levelgen/heightproviders/UniformHeight.java", "sample")]:
+        bodies = [method_body(vanilla(neoform, name), method) for neoform in (old, new)]
+        if bodies[0] is None or bodies[1] is None or normalize_tracing(bodies[0]) != normalize_tracing(bodies[1]):
             differing.append(name.rsplit("/", 1)[-1])
-    # Mth gained unrelated methods in 26.3; the tunnels only use sin, cos, and their table.
-    maths = [vanilla(neoform, "net/minecraft/util/Mth.java") for neoform in (old, new)]
-    for part in ("sin", "cos"):
-        if method_body(maths[0], part) is None or method_body(maths[0], part) != method_body(maths[1], part):
-            differing.append(f"Mth.{part}")
-    tables = [re.findall(r".*SIN.*", source) for source in maths]
-    if not tables[0] or tables[0] != tables[1]:
-        differing.append("Mth.SIN")
-    check(results, "T1.3", not differing, f"differ: {differing}" if differing else "tracing methods and vanilla helpers unchanged")
+    check(results, "T1.3", not differing, f"differ: {differing}" if differing else "tracing methods and vanilla providers unchanged")
 
 
 def tier2(directory: Path, results: Results):
@@ -740,14 +740,14 @@ def comparable(data, info):
             "slot_state": data.get("slot_state", {})}
 
 
-def machine_layout(directory: Path, results: Results):
-    log = directory / "t2" / "runGameTestServer.log"
-    if not log.exists() or "compat_layout" not in log.read_text(errors="replace"):
-        log.parent.mkdir(parents=True, exist_ok=True)
-        gradle(["runGameTestServer"], log)
+def machine_layout(directory: Path, repo):
+    """What each machine of the old build stores, from its compat_layout gametest."""
+    log = directory / "t4" / "runGameTestServer-layout.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    gradle(["--no-configuration-cache", "runGameTestServer"], log, repo=repo)
     layout = {name: json.loads(value) for name, value in re.findall(r"VE-AUTOTEST VALUE compat_layout (\S+)=(\{.*\})", log.read_text(errors="replace"))}
     if not layout:
-        raise RuntimeError("compat_layout gave no machines")
+        raise RuntimeError(f"compat_layout gave no machines, see {log}")
     return layout
 
 
@@ -765,25 +765,106 @@ def machine_nbt(info):
     return "{" + ",".join(parts) + "}"
 
 
-def tier4(directory: Path, results: Results):
-    layout = machine_layout(directory, results)
-    machines = sorted(layout)
-    worktree = directory / "ve-26.2"
-    if not worktree.exists():
-        subprocess.run(["git", "worktree", "add", "--detach", str(worktree), "26.2-dev"], cwd=REPO, check=True, capture_output=True)
+OLD_VERSION = "26.3"
+NEW_VERSION = "26.4"
+SCAN_COMMANDS = Path("src") / "gametest" / "java" / "com" / "veteam" / MODID / "gametest" / "CompatScanCommands.java"
+
+
+def compat_positions(machines):
     x0, y0, z0 = COMPAT_ORIGIN
-    positions = {name: (x0 + 2 * index, y0, z0) for index, name in enumerate(machines)}
-    crusher = (x0, y0, z0 + 4)
-    furnace = (x0 + 2, y0, z0 + 4)
-    area = f"{x0} {z0} {x0 + 2 * len(machines)} {z0 + 4}"
+    return {name: (x0 + 2 * index, y0, z0) for index, name in enumerate(machines)}
+
+
+def compat_extras():
+    """Where the upgrade world keeps what is not a machine: fluid blocks, a filled tank, and a chest."""
+    x0, y0, z0 = COMPAT_ORIGIN
+    return {
+        "tank": (x0, y0, z0 + 8),
+        "chest": (x0 + 2, y0, z0 + 8),
+        "boxes": {
+            "crude_oil": [(x0 + 6, y0, z0 + 10)],
+            "diesel": [(x, y0, z) for x in range(x0 + 10, x0 + 15) for z in range(z0 + 10, z0 + 15)],
+            "oxygen": [(x, y, z0 + 12) for x in range(x0 + 18, x0 + 21) for y in range(y0, y0 + 4)],
+        },
+    }
+
+
+def build_extras(server: Server, tank_name):
+    x0, y0, z0 = COMPAT_ORIGIN
+    extras = compat_extras()
+    tank, chest = (" ".join(map(str, extras[key])) for key in ("tank", "chest"))
+    commands = [
+        f"fill {x0 - 2} {y0 - 1} {z0 + 7} {x0 + 22} {y0 - 1} {z0 + 17} minecraft:stone",
+        f"fill {x0 + 5} {y0} {z0 + 9} {x0 + 7} {y0} {z0 + 11} minecraft:stone hollow",
+        f"setblock {x0 + 6} {y0} {z0 + 10} minecraft:air",
+        f"setblock {x0 + 6} {y0} {z0 + 10} {MODID}:crude_oil_block",
+        f"fill {x0 + 9} {y0} {z0 + 9} {x0 + 15} {y0} {z0 + 15} minecraft:stone",
+        f"fill {x0 + 10} {y0} {z0 + 10} {x0 + 14} {y0} {z0 + 14} minecraft:air",
+        f"setblock {x0 + 12} {y0} {z0 + 12} {MODID}:diesel_block",
+        f"fill {x0 + 17} {y0 - 1} {z0 + 11} {x0 + 21} {y0 + 4} {z0 + 13} minecraft:glass hollow",
+        f"setblock {x0 + 19} {y0} {z0 + 12} {MODID}:oxygen_block",
+        f"setblock {tank} {MODID}:aluminum_tank",
+        f'data merge block {tank} {{{tank_name}:{{Fluid:{{id:"{MODID}:diesel",amount:4000}}}}}}',
+        f"setblock {chest} minecraft:chest",
+        f"item replace block {chest} container.0 with {MODID}:naphtha_bucket",
+    ]
+    for command in commands:
+        reply = server.rcon.command(command)
+        if re.search(r"Unknown|Incorrect|Incomplete|Expected|Invalid|expected", reply):
+            raise RuntimeError(f"upgrade world command {command!r} failed: {reply}")
+
+
+def read_extras(server: Server, tank_name):
+    """Fluid blocks with their levels, the tank, the chest, and the scanned chunks, as the world holds them."""
+    extras = compat_extras()
+    blocks = {}
+    for fluid, cells in extras["boxes"].items():
+        for x, y, z in cells:
+            for level in range(16):
+                if "passed" in server.rcon.command(f"execute if block {x} {y} {z} {MODID}:{fluid}_block[level={level}]"):
+                    blocks[f"{fluid} {x} {y} {z}"] = level
+                    break
+    tank = block_data(server, extras["tank"])[1].get(tank_name, {}).get("Fluid", {})
+    chest = block_data(server, extras["chest"])[1].get("Items", [])
+    return {"blocks": blocks, "tank": [tank.get("id"), tank.get("amount")],
+            "chest": [[item.get("id"), int(item.get("count", 1))] for item in chest],
+            "scanned": server.rcon.command("ve_autotest_scanned")}
+
+
+def compat_area(machines):
+    x0, _, z0 = COMPAT_ORIGIN
+    return f"{x0 - 2} {z0} {x0 + max(2 * len(machines), 22)} {z0 + 17}"
+
+
+def capture_old(directory: Path, results: Results):
+    """Builds the upgrade world on the old version and records what it holds. Returns None on failure."""
+    worktree = directory / f"ve-{OLD_VERSION}"
+    if not worktree.exists():
+        subprocess.run(["git", "worktree", "add", "--detach", str(worktree), f"{OLD_VERSION}-dev"], cwd=REPO, check=True, capture_output=True)
     try:
-        old = Server(directory, "ve-autotest-compat-26.2", repo=worktree)
+        layout = machine_layout(directory, worktree)
+        shutil.copy(REPO / SCAN_COMMANDS, worktree / SCAN_COMMANDS)
+        machines = sorted(layout)
+        positions = compat_positions(machines)
+        x0, y0, z0 = COMPAT_ORIGIN
+        crusher = (x0, y0, z0 + 4)
+        furnace = (x0 + 2, y0, z0 + 4)
+        area = compat_area(machines)
+        tank_name = layout[f"{MODID}:aluminum_tank"]["tanks"][0]["name"]
+
+        old = Server(directory, f"ve-autotest-compat-{OLD_VERSION}", repo=worktree)
         old.prepare()
         if not old.start(timeout=3600):
-            results.record("T4.1", "fail", f"26.2 server did not start, see {old.log}")
-            return
+            results.record("T4.1", "fail", f"{OLD_VERSION} server did not start, see {old.log}")
+            return None
         for command in ["tick freeze", f"forceload add {area}"]:
             old.rcon.command(command)
+        # Fluids need ticks to settle, which the filled machines must not see, so they go in first.
+        build_extras(old, tank_name)
+        scanned = old.rcon.command("ve_autotest_scan")
+        old.rcon.command("tick unfreeze")
+        time.sleep(20)
+        old.rcon.command("tick freeze")
         for name in machines:
             x, y, z = positions[name]
             old.rcon.command(f"setblock {x} {y} {z} {name}")
@@ -798,15 +879,15 @@ def tier4(directory: Path, results: Results):
         old.rcon.command("save-all flush")
         old.stop()
         results.record("T4.1", "pass" if "T4.1" not in results.entries else results.entries["T4.1"]["status"],
-                       f"{len(machines)} machines placed and filled on the 26.2 build")
+                       f"{len(machines)} machines placed and filled on the {OLD_VERSION} build")
 
         if not old.start(timeout=1800):
-            results.record("T4.2", "fail", "26.2 server did not restart")
-            return
+            results.record("T4.2", "fail", f"{OLD_VERSION} server did not restart")
+            return None
         old.rcon.command("tick freeze")
         old.rcon.command(f"forceload add {area}")
         expected = {}
-        fixtures = REPO / "src" / "gametest" / "resources" / "data" / MODID / "autotest_fixtures" / "26.2"
+        fixtures = REPO / "src" / "gametest" / "resources" / "data" / MODID / "autotest_fixtures" / OLD_VERSION
         fixtures.mkdir(parents=True, exist_ok=True)
         wrong = []
         for name in machines:
@@ -815,66 +896,90 @@ def tier4(directory: Path, results: Results):
             (fixtures / f"{name.split(':')[1]}.snbt").write_text(snbt + "\n")
             if expected[name]["items"] != [(slot, "minecraft:cobblestone", slot + 1) for slot in range(layout[name]["size"])]:
                 wrong.append(name)
+        extras = read_extras(old, tank_name)
         old.rcon.command("forceload remove all")
         old.stop()
-        check(results, "T4.2", not wrong, f"captured {len(machines)} machines" if not wrong else f"26.2 did not keep the set contents of {wrong}")
-
-        new = Server(directory, "ve-autotest-compat-26.3")
-        new.prepare()
-        if (new.directory / "world").exists():
-            shutil.rmtree(new.directory / "world")
-        shutil.copytree(old.directory / "world", new.directory / "world")
-        started = new.start(timeout=1800)
-        problems = scan_log(new.log, ignore=[r"VE-AUTOTEST"]) if new.log else ["no log"]
-        upgrade = [line for line in new.log.read_text(errors="replace").splitlines()
-                   if re.search(r"(Unknown|Skipping|missing).*(block ?entity|registry).*" + MODID, line, re.IGNORECASE)]
-        check(results, "T4.3", started and not problems and not upgrade, "; ".join((problems + upgrade)[:10]))
-        if not started:
-            return
-        new.rcon.command("tick freeze")
-        new.rcon.command(f"forceload add {area}")
-        mismatches = []
-        for name in machines:
-            _, data = block_data(new, positions[name])
-            actual = comparable(data, layout[name])
-            if actual != expected[name]:
-                mismatches.append(f"{name}: {actual} != {expected[name]}")
-        check(results, "T4.4", not mismatches, f"{len(machines)} machines equal" if not mismatches else "; ".join(mismatches[:5]))
-
-        new.rcon.command("tick unfreeze")
-        outputs = {}
-        deadline = time.time() + 120
-        while time.time() < deadline:
-            # A full charge does not cover some recipes (crushing Ancient Debris takes 8080 FE), so keep them powered.
-            for pos, machine in ((crusher, f"{MODID}:crusher"), (furnace, f"{MODID}:electric_furnace")):
-                new.rcon.command(f"data merge block {pos[0]} {pos[1]} {pos[2]} {{energy:{{energy:{layout[machine]['capacity']}}}}}")
-            outputs = {label: block_data(new, pos)[1].get("inv", {}).get("Items", [])
-                       for label, pos in (("crusher", crusher), ("furnace", furnace))}
-            done = (any(int(item["Slot"]) == 1 for item in outputs["crusher"])
-                    and any(int(item["Slot"]) == 1 and item["id"] == "minecraft:iron_ingot" for item in outputs["furnace"]))
-            if done:
-                break
-            time.sleep(5)
-        check(results, "T4.5", done, f"outputs {outputs}")
-        new.rcon.command("forceload remove all")
-        new.stop()
-
-        diff = subprocess.run(["git", "diff", "--stat", "26.2-dev", "--", f"src/main/java/com/veteam/{MODID}/persistence"],
-                              cwd=REPO, capture_output=True, text=True).stdout.strip()
-        check(results, "T4.6", not diff, diff or "persistence/ unchanged from 26.2-dev")
-
-        log = directory / "t4" / "runGameTestServer-fixtures.log"
-        log.parent.mkdir(parents=True, exist_ok=True)
-        gradle(["runGameTestServer"], log)
-        text = log.read_text(errors="replace")
-        passed = re.search(r"VE-AUTOTEST PASS storage_26_2_fixtures (.*)", text)
-        failed = re.search(rf"{MODID}:storage_26_2_fixtures failed at [^!]*! (.*)", text)
-        check(results, "T2.3", passed is not None and failed is None, passed.group(1) if passed else (failed.group(1) if failed else "not run"))
+        check(results, "T4.2", not wrong, f"captured {len(machines)} machines" if not wrong else f"{OLD_VERSION} did not keep the set contents of {wrong}")
+        fluids_found = {key.split()[0] for key in extras["blocks"]}
+        complete = (fluids_found == set(compat_extras()["boxes"]) and extras["tank"] == [f"{MODID}:diesel", 4000]
+                    and extras["chest"] == [[f"{MODID}:naphtha_bucket", 1]] and "none" not in extras["scanned"] and extras["scanned"] == scanned)
+        check(results, "T4.2b", complete, f"{len(extras['blocks'])} fluid blocks, tank {extras['tank']}, chest {extras['chest']}, scanned {extras['scanned'][:120]}")
+        state = {"layout": layout, "expected": expected, "extras": extras}
+        write_json(directory / "t4" / "old.json", state)
+        return state
     finally:
         subprocess.run(["git", "worktree", "remove", "--force", str(worktree)], cwd=REPO, capture_output=True)
 
 
-# Client smoke ---------------------------------------------------------------------------------
+def tier4(directory: Path, results: Results):
+    state = capture_old(directory, results)
+    if state is None:
+        return
+    # The JSON round trip turned tuples into lists; compare what is read now in the same form.
+    state = json.loads((directory / "t4" / "old.json").read_text())
+    layout, expected = state["layout"], state["expected"]
+    machines = sorted(layout)
+    positions = compat_positions(machines)
+    x0, y0, z0 = COMPAT_ORIGIN
+    crusher = (x0, y0, z0 + 4)
+    furnace = (x0 + 2, y0, z0 + 4)
+    area = compat_area(machines)
+    old_directory = directory / "server" / f"ve-autotest-compat-{OLD_VERSION}"
+    new = Server(directory, f"ve-autotest-compat-{NEW_VERSION}")
+    new.prepare()
+    if (new.directory / "world").exists():
+        shutil.rmtree(new.directory / "world")
+    shutil.copytree(old_directory / "world", new.directory / "world")
+    started = new.start(timeout=1800)
+    problems = scan_log(new.log, ignore=[r"VE-AUTOTEST"]) if new.log else ["no log"]
+    upgrade = [line for line in new.log.read_text(errors="replace").splitlines()
+               if re.search(r"(Unknown|Skipping|missing).*(block ?entity|registry).*" + MODID, line, re.IGNORECASE)]
+    check(results, "T4.3", started and not problems and not upgrade, "; ".join((problems + upgrade)[:10]))
+    if not started:
+        return
+    new.rcon.command("tick freeze")
+    new.rcon.command(f"forceload add {area}")
+    mismatches = []
+    for name in machines:
+        _, data = block_data(new, positions[name])
+        actual = json.loads(json.dumps(comparable(data, layout[name])))
+        if actual != expected[name]:
+            mismatches.append(f"{name}: {actual} != {expected[name]}")
+    check(results, "T4.4", not mismatches, f"{len(machines)} machines equal" if not mismatches else "; ".join(mismatches[:5]))
+    extras = read_extras(new, layout[f"{MODID}:aluminum_tank"]["tanks"][0]["name"])
+    for test_id, key in (("T4.7", "blocks"), ("T4.8", "tank"), ("T4.8b", "chest"), ("T4.9", "scanned")):
+        check(results, test_id, extras[key] == state["extras"][key], f"{key} {extras[key]}"[:300])
+
+    new.rcon.command("tick unfreeze")
+    outputs = {}
+    deadline = time.time() + 120
+    while time.time() < deadline:
+        # A full charge does not cover some recipes (crushing Ancient Debris takes 8080 FE), so keep them powered.
+        for pos, machine in ((crusher, f"{MODID}:crusher"), (furnace, f"{MODID}:electric_furnace")):
+            new.rcon.command(f"data merge block {pos[0]} {pos[1]} {pos[2]} {{energy:{{energy:{layout[machine]['capacity']}}}}}")
+        outputs = {label: block_data(new, pos)[1].get("inv", {}).get("Items", [])
+                   for label, pos in (("crusher", crusher), ("furnace", furnace))}
+        done = (any(int(item["Slot"]) == 1 for item in outputs["crusher"])
+                and any(int(item["Slot"]) == 1 and item["id"] == "minecraft:iron_ingot" for item in outputs["furnace"]))
+        if done:
+            break
+        time.sleep(5)
+    check(results, "T4.5", done, f"outputs {outputs}")
+    new.rcon.command("forceload remove all")
+    new.stop()
+
+    diff = subprocess.run(["git", "diff", "--stat", f"{OLD_VERSION}-dev", "--", f"src/main/java/com/veteam/{MODID}/persistence"],
+                          cwd=REPO, capture_output=True, text=True).stdout.strip()
+    check(results, "T4.6", not diff, diff or f"persistence/ unchanged from {OLD_VERSION}-dev")
+
+    log = directory / "t4" / "runGameTestServer-fixtures.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    gradle(["runGameTestServer"], log)
+    text = log.read_text(errors="replace")
+    passed = re.search(r"VE-AUTOTEST PASS storage_26_3_fixtures (.*)", text)
+    failed = re.search(rf"{MODID}:storage_26_3_fixtures failed at [^!]*! (.*)", text)
+    check(results, "T2.3", passed is not None and failed is None, passed.group(1) if passed else (failed.group(1) if failed else "not run"))
+
 
 CLIENT_WORLD = "ve-autotest-client"
 CLIENT_OPTIONS = """onboardAccessibility:false
@@ -912,7 +1017,7 @@ def build_area(server: Server):
 
 
 def tier5(directory: Path, results: Results):
-    source = directory / "server" / "ve-autotest-compat-26.3" / "world"
+    source = directory / "server" / f"ve-autotest-compat-{NEW_VERSION}" / "world"
     host = Server(directory, "ve-autotest-client-builder")
     host.prepare()
     if (host.directory / "world").exists():
@@ -982,12 +1087,13 @@ def tier5(directory: Path, results: Results):
     jei_errors = [line for line in text.splitlines() if "jei" in line.lower() and re.search(r"ERROR|Exception", line)]
     check(results, "T5.2", "jei" in text.lower() and not jei_errors, "; ".join(jei_errors[:5]) or "JEI started without errors")
     # 1.21.1 logs the same: 32 storage and fluid blocks without a blockstate model, rice_crop's
-    # blockstate, and the two tank textures.
+    # blockstate, and the two tank textures. 26.3 also logs the missing sound subtitle translations.
     known = [r"Missing model for variant: 'Block\{voluminousenergy:", r"Exception loading blockstate definition: 'voluminousenergy:rice_crop",
-             r"Missing textures in model voluminousenergy:(block|item)/(netherite|nighalite)_tank"]
+             r"Missing textures in model voluminousenergy:(block|item)/(netherite|nighalite)_tank",
+             r"Missing subtitle translation\{key='voluminousenergy\.subtitle\."]
     problems = scan_log(log, ignore=[r"VE-AUTOTEST"] + known)
     known_lines = sum(len(re.findall(pattern, text)) for pattern in known)
-    results.record("T5.4.known", "info", f"{known_lines} known model warnings that 1.21.1 logs too")
+    results.record("T5.4.known", "info", f"{known_lines} known model and subtitle warnings that older versions log too")
     check(results, "T5.4", not problems, "; ".join(problems[:10]))
 
 
@@ -1008,14 +1114,14 @@ def report(directory: Path, results: Results):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dir", required=True, type=Path, help="throwaway directory for every world, log, and report")
-    parser.add_argument("tier", choices=["snapshot", "verify", "t0", "t1", "t2", "t3", "t4", "t5", "report", "all"])
+    parser.add_argument("tier", choices=["snapshot", "verify", "t0", "t1", "t2", "t3", "t4", "t4-capture", "t5", "report", "all"])
     args = parser.parse_args()
     directory = args.dir.resolve()
     if REPO in directory.parents and "runs" in directory.relative_to(REPO).parts:
         sys.exit("--dir must not be inside runs/")
     directory.mkdir(parents=True, exist_ok=True)
     results = Results(directory)
-    tiers = {"t0": tier0, "t1": tier1, "t2": tier2, "t3": tier3, "t4": tier4, "t5": tier5}
+    tiers = {"t0": tier0, "t1": tier1, "t2": tier2, "t3": tier3, "t4": tier4, "t4-capture": capture_old, "t5": tier5}
     try:
         if args.tier == "snapshot":
             snapshot(directory)

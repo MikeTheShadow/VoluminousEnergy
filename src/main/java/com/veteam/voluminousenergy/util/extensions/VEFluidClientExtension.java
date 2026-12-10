@@ -10,56 +10,24 @@ import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.fog.environment.FogEnvironment;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.neoforged.neoforge.client.extensions.common.IClientFluidExtensions;
 import org.joml.Vector4f;
 
 import javax.annotation.Nullable;
 
 /**
- * Client rendering for a Voluminous Energy fluid type: the fog and screen effect chosen by the fluid's
+ * Client rendering for a Voluminous Energy fluid: the fog and screen effect chosen by the fluid's
  * {@link VEFluidPhysics} preset when the camera is inside it.
  */
-public class VEFluidClientExtension implements IClientFluidTypeExtensions {
+public class VEFluidClientExtension implements IClientFluidExtensions {
     private static final float FOG_START = 0.0F;
 
-    private final Identifier stillTexture;
-    private final Identifier flowingTexture;
-    private final Identifier overlayTexture;
-    private final int colourTint;
     private final VEFluidPhysics physics;
     private final int overlayColour;
 
-    public VEFluidClientExtension(Identifier still, Identifier flowing, @Nullable Identifier overlay, int colourTint, VEFluidPhysics physics, int overlayColour) {
-        this.stillTexture = still;
-        this.flowingTexture = flowing;
-        this.overlayTexture = overlay;
-        this.colourTint = colourTint;
+    public VEFluidClientExtension(VEFluidPhysics physics, int overlayColour) {
         this.physics = physics;
         this.overlayColour = overlayColour;
-    }
-
-    public Identifier getStillTexture() {
-        return stillTexture;
-    }
-
-    public Identifier getFlowingTexture() {
-        return flowingTexture;
-    }
-
-    @Nullable
-    @Override
-    public Identifier getRenderOverlayTexture(Minecraft mc) {
-        return overlayTexture;
-    }
-
-    @Nullable
-    public Identifier getOverlayTexture() {
-        return overlayTexture;
-    }
-
-    public int getTintColor() {
-        return colourTint > 0 ? colourTint : 0xFFFFFFFF;
     }
 
     @Override

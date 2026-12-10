@@ -104,6 +104,8 @@ public class VETagDataGenerator extends BlockTagsProvider {
         incorrectForTungstensteel.forEach(incorrectTungstensteel -> tag(INCORRECT_FOR_TUNGSTENSTEEL).add(key(incorrectTungstensteel)));
         incorrectForNighalite.forEach(incorrectNighalite -> tag(INCORRECT_FOR_NIGHALITE).add(key(incorrectNighalite)));
         incorrectForEighzo.forEach(incorrectEighzo -> tag(INCORRECT_FOR_EIGHZO).add(key(incorrectEighzo)));
+        // Nothing is out of Solarium's reach, but its tool material needs the tag to exist
+        tag(INCORRECT_FOR_SOLARIUM);
         incorrectForSolarium.forEach(incorrectSolarium -> tag(INCORRECT_FOR_SOLARIUM).add(key(incorrectSolarium)));
 
     }

@@ -11,11 +11,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.neoforged.neoforge.common.SoundActions;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
 public class Biofuel {
     public static final Identifier BIOFUEL_STILL_TEXTURE = Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "block/fluids/biofuel_still");
@@ -24,18 +23,12 @@ public class Biofuel {
     public static Block.Properties stdProp = Block.Properties.of().setId(VERegistryHelper.currentBlockId()).noCollision().strength(100.0F).noLootTable().replaceable().pushReaction(PushReaction.POPPED).liquid();
 
     public static FlowingFluid BIOFUEL;
-    public static FlowingFluid FLOWING_BIOFUEL;
     public static VEFlowingFluidBlock BIOFUEL_BLOCK;
     public static Item BIOFUEL_BUCKET;
 
     public static FlowingFluid BiofuelFluid() {
-        BIOFUEL = new BaseFlowingFluid.Source(Biofuel.properties);
+        BIOFUEL = new VEFlowingFluid(Biofuel.properties, () -> BIOFUEL_BLOCK, Biofuel.traits);
         return BIOFUEL;
-    }
-
-    public static FlowingFluid FlowingBiofuelFluid() {
-        FLOWING_BIOFUEL = new BaseFlowingFluid.Flowing(Biofuel.properties);
-        return FLOWING_BIOFUEL;
     }
 
     public static VEFlowingFluidBlock FlowingBiofuelBlock() {
@@ -48,31 +41,18 @@ public class Biofuel {
         return BIOFUEL_BUCKET;
     }
 
-    public static final VEFluidType BIOFUEL_FLUID_TYPE = new VEFluidType(FluidType.Properties.create()
+    public static final VEFluidTraits traits = new VEFluidTraits(VEFluidPhysics.WATERY, 880, 0x688100, BIOFUEL_STILL_TEXTURE, BIOFUEL_FLOWING_TEXTURE);
+
+    public static final Fluid.Properties properties = VEFlowingFluid.properties("biofuel")
             .adjacentPathType(PathType.WATER)
-            .canConvertToSource(false)
             .canDrown(true)
             .canExtinguish(false)
             .canHydrate(false)
             .canPushEntity(false)
-            .canConvertToSource(false)
-            .canSwim(false)
-            .lightLevel(0)
-            .density(880)
-            .temperature(300)
-            .viscosity(5000)
-            .motionScale(0)
-            .fallDistanceModifier(0)
+            .lightEmission(0)
+            .fallDistanceMultiplier(0)
             .rarity(Rarity.COMMON)
             .supportsBoating(false)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY),
-            VEFluidPhysics.WATERY,
-            0x688100,
-            BIOFUEL_STILL_TEXTURE,
-            BIOFUEL_FLOWING_TEXTURE
-    );
-
-    public static final BaseFlowingFluid.Properties properties = new BaseFlowingFluid.Properties(() -> BIOFUEL_FLUID_TYPE, () -> BIOFUEL, () -> FLOWING_BIOFUEL)
-            .block(() -> BIOFUEL_BLOCK).bucket(() -> BIOFUEL_BUCKET);
+            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY);
 }
 

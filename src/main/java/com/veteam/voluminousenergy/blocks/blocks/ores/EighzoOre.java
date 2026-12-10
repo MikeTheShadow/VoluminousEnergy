@@ -4,12 +4,12 @@ import com.veteam.voluminousenergy.datagen.MaterialConstants;
 import com.veteam.voluminousenergy.datagen.VETagDataGenerator;
 import com.veteam.voluminousenergy.util.VERegistryHelper;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 
 public class EighzoOre extends VEOreBlock {
     public EighzoOre() {
         super(Properties.of().setId(VERegistryHelper.currentBlockId())
-                .sound(SoundType.STONE)
+                .sound(BlockSoundSets.STONE)
                 .strength(30F, 1200F)
                 .requiresCorrectToolForDrops()
         );

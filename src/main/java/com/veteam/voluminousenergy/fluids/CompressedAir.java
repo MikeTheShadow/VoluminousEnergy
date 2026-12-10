@@ -11,11 +11,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.neoforged.neoforge.common.SoundActions;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
 public class CompressedAir {
     public static final Identifier COMPRESSED_AIR_STILL_TEXTURE = Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "block/fluids/compressed_air_still");
@@ -24,18 +23,12 @@ public class CompressedAir {
     public static Block.Properties stdProp = Block.Properties.of().setId(VERegistryHelper.currentBlockId()).noCollision().strength(100.0F).noLootTable().replaceable().pushReaction(PushReaction.POPPED).liquid();
 
     public static FlowingFluid COMPRESSED_AIR;
-    public static FlowingFluid FLOWING_COMPRESSED_AIR;
     public static VEFlowingFluidBlock COMPRESSED_AIR_BLOCK;
     public static Item COMPRESSED_AIR_BUCKET;
 
     public static FlowingFluid CompressedAirFluid() {
-        COMPRESSED_AIR = new BaseFlowingFluid.Source(CompressedAir.properties);
+        COMPRESSED_AIR = new VEFlowingFluid(CompressedAir.properties, () -> COMPRESSED_AIR_BLOCK, CompressedAir.traits);
         return COMPRESSED_AIR;
-    }
-
-    public static FlowingFluid FlowingCompressedAirFluid() {
-        FLOWING_COMPRESSED_AIR = new BaseFlowingFluid.Flowing(CompressedAir.properties);
-        return FLOWING_COMPRESSED_AIR;
     }
 
     public static VEFlowingFluidBlock FlowingCompressedAirBlock() {
@@ -49,30 +42,17 @@ public class CompressedAir {
     }
 
 
-    public static final VEFluidType COMPRESSED_AIR_FLUID_TYPE = new VEFluidType(FluidType.Properties.create()
+    public static final VEFluidTraits traits = new VEFluidTraits(VEFluidPhysics.GAS, 0, 0xC7C7C7, COMPRESSED_AIR_STILL_TEXTURE, COMPRESSED_AIR_FLOWING_TEXTURE);
+
+    public static final Fluid.Properties properties = VEFlowingFluid.properties("compressed_air")
             .adjacentPathType(PathType.LAVA)
-            .canConvertToSource(false)
             .canDrown(false)
             .canExtinguish(false)
             .canHydrate(false)
             .canPushEntity(false)
-            .canConvertToSource(false)
-            .canSwim(false)
-            .lightLevel(0)
-            .density(0)
-            .temperature(300)
-            .viscosity(18)
-            .motionScale(0)
-            .fallDistanceModifier(1.0F)
+            .lightEmission(0)
+            .fallDistanceMultiplier(1.0F)
             .rarity(Rarity.COMMON)
             .supportsBoating(false)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY),
-            VEFluidPhysics.GAS,
-            0xC7C7C7,
-            COMPRESSED_AIR_STILL_TEXTURE,
-            COMPRESSED_AIR_FLOWING_TEXTURE
-    );
-
-    public static final BaseFlowingFluid.Properties properties = new BaseFlowingFluid.Properties(() -> COMPRESSED_AIR_FLUID_TYPE, () -> COMPRESSED_AIR, () -> FLOWING_COMPRESSED_AIR)
-            .block(() -> COMPRESSED_AIR_BLOCK).bucket(() -> COMPRESSED_AIR_BUCKET);
+            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY);
 }

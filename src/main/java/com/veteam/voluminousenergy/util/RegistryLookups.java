@@ -7,8 +7,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.material.Fluid;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 public class RegistryLookups {
 
@@ -51,9 +49,5 @@ public class RegistryLookups {
 
     public static Identifier lookupFluid(Fluid fluid) {
         return BuiltInRegistries.FLUID.getKey(fluid);
-    }
-
-    public static Identifier lookupFluidType(FluidType fluidType) {
-        return NeoForgeRegistries.FLUID_TYPES.getKey(fluidType);
     }
 }

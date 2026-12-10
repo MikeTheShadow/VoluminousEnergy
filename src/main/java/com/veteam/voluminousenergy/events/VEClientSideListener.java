@@ -3,7 +3,9 @@ package com.veteam.voluminousenergy.events;
 import com.veteam.voluminousenergy.VoluminousEnergy;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
 import com.veteam.voluminousenergy.client.renderers.fluid.GaseousFluidRenderer;
-import com.veteam.voluminousenergy.fluids.*;
+import com.veteam.voluminousenergy.fluids.VEFlowingFluid;
+import com.veteam.voluminousenergy.fluids.VEFlowingGasFluid;
+import com.veteam.voluminousenergy.fluids.VEFluids;
 import com.veteam.voluminousenergy.items.tools.multitool.Multitool;
 import com.veteam.voluminousenergy.recipe.VERecipe;
 import com.veteam.voluminousenergy.util.VEClientSide;
@@ -11,7 +13,6 @@ import com.veteam.voluminousenergy.util.extensions.VEFluidClientExtension;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.FluidModel;
 import net.minecraft.client.resources.model.sprite.Material;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -36,6 +37,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 
 @EventBusSubscriber(modid = VoluminousEnergy.MODID, value = Dist.CLIENT)
 public class VEClientSideListener {
+    private static final int UNTINTED = 0xFFFFFFFF;
 
     /**
      * Fills the recipe cache from a remote server's recipes. A server running in this game, singleplayer
@@ -94,45 +96,23 @@ public class VEClientSideListener {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void registerClientExtensions(RegisterClientExtensionsEvent event) {
-        event.registerFluidType(Oxygen.OXYGEN_FLUID_TYPE.getFluidClientExtension(), VEFluids.OXYGEN_FLUID_TYPE_REG.get());
-        event.registerFluidType(CrudeOil.CRUDE_OIL_FLUID_TYPE.getFluidClientExtension(), VEFluids.CRUDE_OIL_FLUID_TYPE_REG.get());
-        event.registerFluidType(Naphtha.NAPHTHA_FLUID_TYPE.getFluidClientExtension(), VEFluids.NAPHTHA_FLUID_TYPE_REG.get());
-        event.registerFluidType(RedFumingNitricAcid.RFNA_FLUID_TYPE.getFluidClientExtension(), VEFluids.RFNA_FLUID_TYPE_REG.get());
-        event.registerFluidType(WhiteFumingNitricAcid.WFNA_FLUID_TYPE.getFluidClientExtension(), VEFluids.WFNA_FLUID_TYPE_REG.get());
-        event.registerFluidType(Mercury.MERCURY_FLUID_TYPE.getFluidClientExtension(), VEFluids.MERCURY_FLUID_TYPE_REG.get());
-        event.registerFluidType(SulfuricAcid.SULFURIC_ACID_FLUID_TYPE.getFluidClientExtension(), VEFluids.SULFURIC_ACID_FLUID_TYPE_REG.get());
-        event.registerFluidType(DinitrogenTetroxide.DINITROGEN_TETROXIDE_FLUID_TYPE.getFluidClientExtension(), VEFluids.DINITROGEN_TETROXIDE_FLUID_TYPE_REG.get());
-        event.registerFluidType(CompressedAir.COMPRESSED_AIR_FLUID_TYPE.getFluidClientExtension(), VEFluids.COMPRESSED_AIR_FLUID_TYPE_REG.get());
-        event.registerFluidType(Nitrogen.NITROGEN_FLUID_TYPE.getFluidClientExtension(), VEFluids.NITROGEN_FLUID_TYPE_REG.get());
-        event.registerFluidType(Biofuel.BIOFUEL_FLUID_TYPE.getFluidClientExtension(), VEFluids.BIOFUEL_FLUID_TYPE_REG.get());
-        event.registerFluidType(Diesel.DIESEL_FLUID_TYPE.getFluidClientExtension(), VEFluids.DIESEL_FLUID_TYPE_REG.get());
-        event.registerFluidType(Gasoline.GASOLINE_FLUID_TYPE.getFluidClientExtension(), VEFluids.GASOLINE_FLUID_TYPE_REG.get());
-        event.registerFluidType(Nitroglycerin.NITROGLYCERIN_FLUID_TYPE.getFluidClientExtension(), VEFluids.NITROGLYCERIN_FLUID_TYPE_REG.get());
-        event.registerFluidType(LightFuel.LIGHT_FUEL_FLUID_TYPE.getFluidClientExtension(), VEFluids.LIGHT_FUEL_FLUID_TYPE_REG.get());
-        event.registerFluidType(LiquefiedCoal.LIQUEFIED_COAL_FLUID_TYPE.getFluidClientExtension(), VEFluids.LIQUEFIED_COAL_TYPE_REG.get());
-        event.registerFluidType(LiquefiedCoke.LIQUEFIED_COKE_FLUID_TYPE.getFluidClientExtension(), VEFluids.LIQUEFIED_COKE_FLUID_TYPE_REG.get());
-        event.registerFluidType(TreeSap.TREE_SAP_FLUID_TYPE.getFluidClientExtension(), VEFluids.TREE_SAP_FLUID_TYPE_REG.get());
-        event.registerFluidType(Treethanol.TREETHANOL_FLUID_TYPE.getFluidClientExtension(), VEFluids.TREETHANOL_FLUID_TYPE_REG.get());
-        event.registerFluidType(Ammonia.AMMONIA_FLUID_TYPE.getFluidClientExtension(), VEFluids.AMMONIA_FLUID_TYPE_REG.get());
-        event.registerFluidType(AmmoniumNitrateSolution.AMMONIUM_NITRATE_SOLUTION_FLUID_TYPE.getFluidClientExtension(), VEFluids.AMMONIUM_NITRATE_SOLUTION_FLUID_TYPE_REG.get());
-        event.registerFluidType(Hydrogen.HYDROGEN_FLUID_TYPE.getFluidClientExtension(), VEFluids.HYDROGEN_FLUID_TYPE_REG.get());
-        event.registerFluidType(NaturalGas.NATURAL_GAS_FLUID_TYPE.getFluidClientExtension(), VEFluids.NATURAL_GAS_FLUID_TYPE_REG.get());
+        for (DeferredHolder<Fluid, ? extends Fluid> holder : VEFluids.VE_FLUIDS.getEntries()) {
+            if (holder.get() instanceof VEFlowingFluid fluid) {
+                event.registerFluid(new VEFluidClientExtension(fluid.getTraits().physics(), fluid.getTraits().overlayColour()), fluid);
+            }
+        }
     }
 
     @SubscribeEvent
     public static void onRegisterFluidModels(RegisterFluidModelsEvent event) {
         CustomFluidRenderer gaseousFluidRenderer = new GaseousFluidRenderer();
+        FluidTintSource tintSource = fluidState -> UNTINTED;
         for (DeferredHolder<Fluid, ? extends Fluid> holder : VEFluids.VE_FLUIDS.getEntries()) {
-            Fluid fluid = holder.get();
-            if (fluid.getFluidType() instanceof VEFluidType veFluidType) {
-                VEFluidClientExtension ext = veFluidType.getFluidClientExtension();
-                Material stillMaterial = new Material(ext.getStillTexture());
-                Material flowingMaterial = new Material(ext.getFlowingTexture());
-                Identifier overlay = ext.getOverlayTexture();
-                Material overlayMaterial = overlay != null ? new Material(overlay) : null;
-                FluidTintSource tintSource = fluidState -> ext.getTintColor();
+            if (holder.get() instanceof VEFlowingFluid fluid) {
+                Material stillMaterial = new Material(fluid.getTraits().stillTexture());
+                Material flowingMaterial = new Material(fluid.getTraits().flowingTexture());
                 CustomFluidRenderer customRenderer = fluid instanceof VEFlowingGasFluid ? gaseousFluidRenderer : null;
-                event.register(new FluidModel.Unbaked(stillMaterial, flowingMaterial, overlayMaterial, tintSource, customRenderer), fluid);
+                event.register(fluid, new FluidModel.Unbaked(stillMaterial, flowingMaterial, null, tintSource, customRenderer));
             }
         }
     }

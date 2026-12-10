@@ -7,7 +7,7 @@ Machines are factory-assembled. Generic `VETileEntity` and `VEContainer`; no per
 - `VETileEntities`: `VETileEntityFactory` builder (energy, `FluidInputTank`/`FluidOutputTank`, recipe type,
   inventory validator, processor). Energy numbers come from `Config`.
 - `VEContainers`: `VEContainerFactoryBuilder().create(...).addSlot(x, y, <SlotType>(direction))...build()`.
-- `blocks/screens/<Name>Screen`: one per machine, registered in `VESetup`.
+- `blocks/screens/<Name>Screen`: one per machine, registered in `client/VEClientRegistry`.
 - `recipe/processor/`: behaviour (`BasicProcessor`, or an `AbstractRecipeProcessor` subclass).
 - `blocks/tiles/inventory/<Name>InventoryValidator`: slot insertion rules.
 

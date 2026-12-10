@@ -2,12 +2,14 @@ package com.veteam.voluminousenergy.gametest;
 
 import com.veteam.voluminousenergy.fluids.RedFumingNitricAcid;
 import com.veteam.voluminousenergy.fluids.SulfuricAcid;
+import com.veteam.voluminousenergy.fluids.VEFlowingFluid;
 import com.veteam.voluminousenergy.fluids.VEFluids;
 import com.veteam.voluminousenergy.fluids.WhiteFumingNitricAcid;
 import com.veteam.voluminousenergy.tools.Config;
 import com.veteam.voluminousenergy.util.VEDamageTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.locale.Language;
@@ -33,10 +35,12 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.common.Tags;
 
 import java.util.List;
 import java.util.function.Supplier;
@@ -62,7 +66,7 @@ public class FluidTests {
     }
 
     static void register(List<GameTestDefinition> tests) {
-        tests.add(GameTestDefinition.of("fluid_type_properties", 20, FluidTests::fluidTypeProperties));
+        tests.add(GameTestDefinition.of("fluid_densities", 20, FluidTests::fluidDensities));
         tests.add(GameTestDefinition.of("fluid_sulfuric_acid_ignores_fire_resistance", TICKS, FluidTests::sulfuricAcidIgnoresFireResistance));
         tests.add(GameTestDefinition.of("fluid_red_fuming_acid_strongest_and_ignites", TICKS, FluidTests::redFumingAcidStrongestAndIgnites));
         tests.add(GameTestDefinition.of("fluid_mercury_poisons", TICKS, FluidTests::mercuryPoisons));
@@ -86,9 +90,11 @@ public class FluidTests {
         tests.add(GameTestDefinition.of("fluid_fuming_acid_short_and_zero_fire_duration", TICKS, FluidTests::fumingAcidShortAndZeroFireDuration));
         tests.add(GameTestDefinition.of("fluid_blaze_takes_acid_damage_in_wfna", TICKS, FluidTests::blazeTakesAcidDamageInWfna));
         tests.add(GameTestDefinition.of("fluid_mercury_preserves_higher_poison", TICKS, FluidTests::mercuryPreservesHigherPoison));
+        tests.add(GameTestDefinition.of("fluid_jump_in_gaseous_fluid_matches_air", TICKS, FluidTests::jumpInGaseousFluidMatchesAir));
+        tests.add(GameTestDefinition.of("fluid_flowing_liquid_does_not_push", TICKS, FluidTests::flowingLiquidDoesNotPush));
     }
 
-    private record FluidValues(String name, Supplier<FluidType> type, int density, int viscosity) {
+    private record FluidValues(String name, Supplier<FlowingFluid> fluid, int density) {
     }
 
     private record GasBlock(String name, Supplier<LiquidBlock> block) {
@@ -100,38 +106,43 @@ public class FluidTests {
     }
 
     /**
-     * Every fluid type reports the density and viscosity of the real substance.
+     * Every fluid is registered once and has the density of the real substance, 0 or less for a gaseous
+     * fluid, and exactly the gaseous fluids are tagged lighter than air.
      */
-    private static void fluidTypeProperties(GameTestHelper helper) {
+    private static void fluidDensities(GameTestHelper helper) {
         List<FluidValues> expected = List.of(
-                new FluidValues("hydrogen", VEFluids.HYDROGEN_FLUID_TYPE_REG, -1, 9),
-                new FluidValues("natural_gas", VEFluids.NATURAL_GAS_FLUID_TYPE_REG, -1, 11),
-                new FluidValues("ammonia", VEFluids.AMMONIA_FLUID_TYPE_REG, -1, 10),
-                new FluidValues("nitrogen", VEFluids.NITROGEN_FLUID_TYPE_REG, 0, 18),
-                new FluidValues("oxygen", VEFluids.OXYGEN_FLUID_TYPE_REG, 0, 20),
-                new FluidValues("compressed_air", VEFluids.COMPRESSED_AIR_FLUID_TYPE_REG, 0, 18),
-                new FluidValues("light_fuel", VEFluids.LIGHT_FUEL_FLUID_TYPE_REG, 0, 8),
-                new FluidValues("gasoline", VEFluids.GASOLINE_FLUID_TYPE_REG, 740, 600),
-                new FluidValues("naphtha", VEFluids.NAPHTHA_FLUID_TYPE_REG, 720, 550),
-                new FluidValues("treethanol", VEFluids.TREETHANOL_FLUID_TYPE_REG, 789, 1200),
-                new FluidValues("dinitrogen_tetroxide", VEFluids.DINITROGEN_TETROXIDE_FLUID_TYPE_REG, 1440, 420),
-                new FluidValues("diesel", VEFluids.DIESEL_FLUID_TYPE_REG, 840, 3000),
-                new FluidValues("biofuel", VEFluids.BIOFUEL_FLUID_TYPE_REG, 880, 5000),
-                new FluidValues("ammonium_nitrate_solution", VEFluids.AMMONIUM_NITRATE_SOLUTION_FLUID_TYPE_REG, 1230, 2500),
-                new FluidValues("wfna", VEFluids.WFNA_FLUID_TYPE_REG, 1510, 760),
-                new FluidValues("rfna", VEFluids.RFNA_FLUID_TYPE_REG, 1550, 1000),
-                new FluidValues("sulfuric_acid", VEFluids.SULFURIC_ACID_FLUID_TYPE_REG, 1830, 24600),
-                new FluidValues("nitroglycerin", VEFluids.NITROGLYCERIN_FLUID_TYPE_REG, 1600, 36000),
-                new FluidValues("crude_oil", VEFluids.CRUDE_OIL_FLUID_TYPE_REG, 900, 5000000),
-                new FluidValues("tree_sap", VEFluids.TREE_SAP_FLUID_TYPE_REG, 1050, 2000000),
-                new FluidValues("liquefied_coal", VEFluids.LIQUEFIED_COAL_TYPE_REG, 1200, 1000000),
-                new FluidValues("liquefied_coke", VEFluids.LIQUEFIED_COKE_FLUID_TYPE_REG, 1250, 1000000),
-                new FluidValues("mercury", VEFluids.MERCURY_FLUID_TYPE_REG, 13534, 1530));
+                new FluidValues("hydrogen", VEFluids.HYDROGEN_REG, -1),
+                new FluidValues("natural_gas", VEFluids.NATURAL_GAS_REG, -1),
+                new FluidValues("ammonia", VEFluids.AMMONIA_REG, -1),
+                new FluidValues("nitrogen", VEFluids.NITROGEN_REG, 0),
+                new FluidValues("oxygen", VEFluids.OXYGEN_REG, 0),
+                new FluidValues("compressed_air", VEFluids.COMPRESSED_AIR_REG, 0),
+                new FluidValues("light_fuel", VEFluids.LIGHT_FUEL_REG, 0),
+                new FluidValues("gasoline", VEFluids.GASOLINE_REG, 740),
+                new FluidValues("naphtha", VEFluids.NAPHTHA_REG, 720),
+                new FluidValues("treethanol", VEFluids.TREETHANOL_REG, 789),
+                new FluidValues("dinitrogen_tetroxide", VEFluids.DINITROGEN_TETROXIDE_REG, 1440),
+                new FluidValues("diesel", VEFluids.DIESEL_REG, 840),
+                new FluidValues("biofuel", VEFluids.BIOFUEL_REG, 880),
+                new FluidValues("ammonium_nitrate_solution", VEFluids.AMMONIUM_NITRATE_SOLUTION_REG, 1230),
+                new FluidValues("wfna", VEFluids.WFNA_REG, 1510),
+                new FluidValues("rfna", VEFluids.RFNA_REG, 1550),
+                new FluidValues("sulfuric_acid", VEFluids.SULFURIC_ACID_REG, 1830),
+                new FluidValues("nitroglycerin", VEFluids.NITROGLYCERIN_REG, 1600),
+                new FluidValues("crude_oil", VEFluids.CRUDE_OIL_REG, 900),
+                new FluidValues("tree_sap", VEFluids.TREE_SAP_REG, 1050),
+                new FluidValues("liquefied_coal", VEFluids.LIQUEFIED_COAL_REG, 1200),
+                new FluidValues("liquefied_coke", VEFluids.LIQUEFIED_COKE_REG, 1250),
+                new FluidValues("mercury", VEFluids.MERCURY_REG, 13534));
         for (FluidValues values : expected) {
-            helper.assertValueEqual(values.type().get().getDensity(), values.density(), values.name() + " density");
-            helper.assertValueEqual(values.type().get().getViscosity(), values.viscosity(), values.name() + " viscosity");
+            Fluid fluid = values.fluid().get();
+            helper.assertTrue(fluid instanceof VEFlowingFluid, values.name() + " is not a Voluminous Energy fluid");
+            helper.assertValueEqual(((VEFlowingFluid) fluid).getTraits().density(), values.density(), values.name() + " density");
+            helper.assertValueEqual(BuiltInRegistries.FLUID.wrapAsHolder(fluid).is(Tags.Fluids.LIGHTER_THAN_AIR), values.density() <= 0,
+                    values.name() + " lighter than air");
         }
-        GameTestLog.pass(helper, "fluid_type_properties", "fluids=" + expected.size());
+        helper.assertValueEqual(VEFluids.VE_FLUIDS.getEntries().size(), expected.size(), "registered fluids");
+        GameTestLog.pass(helper, "fluid_densities", "fluids=" + expected.size());
     }
 
     /**
@@ -174,7 +185,7 @@ public class FluidTests {
         Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, SHAFT);
         helper.runAfterDelay(5, () -> {
             helper.assertValueEqual(pig.hasEffect(MobEffects.POISON), true, "poisoned by mercury");
-            helper.assertValueEqual(pig.canDrownInFluidType(VEFluids.MERCURY_FLUID_TYPE_REG.get()), false, "can drown in mercury");
+            helper.assertValueEqual(VEFluids.MERCURY_REG.get().canDrownIn(pig), false, "can drown in mercury");
             GameTestLog.pass(helper, "fluid_mercury_poisons", "");
         });
     }
@@ -305,7 +316,7 @@ public class FluidTests {
         helper.setBlock(SHAFT, VEFluids.FLOWING_NATURAL_GAS_BLOCK_REG.get().defaultBlockState());
         helper.runAfterDelay(30, () -> {
             FluidState column = helper.getLevel().getFluidState(helper.absolutePos(SHAFT.above()));
-            helper.assertValueEqual(!column.isSource() && column.getType().isSame(VEFluids.NATURAL_GAS_REG.get()), true, "flowing gas above the source");
+            helper.assertValueEqual(!column.isSource() && column.is(VEFluids.NATURAL_GAS_REG.get()), true, "flowing gas above the source");
             Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, SHAFT);
             double floorY = pig.getY();
             helper.runAfterDelay(40, () -> {
@@ -492,6 +503,66 @@ public class FluidTests {
                         "the zombie's path crosses acid at " + node);
             }
             GameTestLog.pass(helper, "fluid_zombie_paths_around_acid", "nodes=" + path.getNodeCount());
+        });
+    }
+
+    /**
+     * A pig standing in a still gaseous fluid jumps as high as one standing in air.
+     */
+    private static void jumpInGaseousFluidMatchesAir(GameTestHelper helper) {
+        BlockPos inFluid = new BlockPos(1, 1, 2);
+        BlockPos inAir = new BlockPos(3, 1, 2);
+        for (BlockPos pos : BlockPos.betweenClosed(0, 0, 1, 4, 4, 3)) {
+            boolean shaft = pos.getZ() == 2 && (pos.getX() == 1 || pos.getX() == 3) && pos.getY() > 0 && pos.getY() < 4;
+            helper.setBlock(pos, shaft ? Blocks.AIR.defaultBlockState() : Blocks.STONE.defaultBlockState());
+        }
+        // Sources do not lift, so the column is still
+        for (int height = 0; height < 3; height++) {
+            helper.setBlock(inFluid.above(height), VEFluids.FLOWING_NITROGEN_BLOCK_REG.get().defaultBlockState());
+        }
+        Pig submerged = helper.spawnWithNoFreeWill(EntityTypes.PIG, inFluid);
+        Pig dry = helper.spawnWithNoFreeWill(EntityTypes.PIG, inAir);
+        double[] floor = new double[2];
+        double[] peak = new double[2];
+        helper.runAfterDelay(10, () -> {
+            floor[0] = submerged.getY();
+            floor[1] = dry.getY();
+            submerged.getJumpControl().jump();
+            dry.getJumpControl().jump();
+        });
+        for (int delay = 11; delay <= 30; delay++) {
+            helper.runAfterDelay(delay, () -> {
+                peak[0] = Math.max(peak[0], submerged.getY() - floor[0]);
+                peak[1] = Math.max(peak[1], dry.getY() - floor[1]);
+            });
+        }
+        helper.runAfterDelay(31, () -> {
+            helper.assertTrue(peak[1] > 1.0D, "the pig in air did not jump: " + peak[1]);
+            helper.assertTrue(Math.abs(peak[0] - peak[1]) < 0.05D, "jump of " + peak[0] + " in the gaseous fluid, " + peak[1] + " in air");
+            GameTestLog.pass(helper, "fluid_jump_in_gaseous_fluid_matches_air", "peak=" + peak[0] + " air=" + peak[1]);
+        });
+    }
+
+    /**
+     * A mob standing in flowing liquid is not carried along by it.
+     */
+    private static void flowingLiquidDoesNotPush(GameTestHelper helper) {
+        BlockPos source = new BlockPos(1, 1, 2);
+        BlockPos downstream = new BlockPos(2, 1, 2);
+        for (BlockPos pos : BlockPos.betweenClosed(0, 0, 1, 4, 2, 3)) {
+            boolean channel = pos.getZ() == 2 && pos.getX() > 0 && pos.getX() < 4 && pos.getY() > 0;
+            helper.setBlock(pos, channel ? Blocks.AIR.defaultBlockState() : Blocks.STONE.defaultBlockState());
+        }
+        helper.setBlock(source, VEFluids.FLOWING_DIESEL_BLOCK_REG.get().defaultBlockState());
+        helper.runAfterDelay(30, () -> {
+            FluidState flow = helper.getLevel().getFluidState(helper.absolutePos(downstream));
+            helper.assertTrue(flow.is(VEFluids.DIESEL_REG.get()) && !flow.isSource(), "no flowing diesel downstream");
+            Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, downstream);
+            double startX = pig.getX();
+            helper.runAfterDelay(40, () -> {
+                helper.assertTrue(Math.abs(pig.getX() - startX) < 0.01D, "the flow moved the pig by " + (pig.getX() - startX));
+                GameTestLog.pass(helper, "fluid_flowing_liquid_does_not_push", "moved=" + (pig.getX() - startX));
+            });
         });
     }
 

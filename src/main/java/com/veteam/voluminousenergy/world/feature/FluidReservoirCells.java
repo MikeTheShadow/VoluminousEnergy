@@ -19,13 +19,13 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.PositionalRandomFactory;
 import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
+import net.minecraft.world.level.levelgen.VerticalAnchor;
 import net.minecraft.world.level.levelgen.densityfunction.DensitySampler;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.synth.Noise;
@@ -54,7 +54,7 @@ class FluidReservoirCells {
     private final ServerLevel level;
     private final ChunkGenerator generator;
     private final RandomState randomState;
-    private final BiomeResolver biomeResolver;
+    private final NoiseBiomeResolver biomeResolver;
     private final PositionalRandomFactory randomFactory;
     @Nullable
     private final Noise boundaryNoise;
@@ -86,7 +86,7 @@ class FluidReservoirCells {
         this.boundaryNoise = boundary == null ? null : randomState.getOrCreateNoise(boundary.noise());
         this.wobble = boundary == null ? 0.0F : boundary.wobble();
 
-        WorldGenerationContext heightContext = new WorldGenerationContext(generator, level);
+        VerticalAnchor.Context heightContext = VerticalAnchor.Context.from(generator, level);
         this.bandMinY = Math.max(config.minY().resolveY(heightContext), level.getMinY());
         this.bandMaxY = Math.min(config.maxY().resolveY(heightContext), level.getMaxY());
         // Vanilla aquifers jitter centres across 10 of 16 blocks horizontally and 9 of 12 vertically.
@@ -188,7 +188,7 @@ class FluidReservoirCells {
         boolean nearestIsLower = nearest.compareGrid(second) < 0;
         double lowerReach = nearestIsLower ? nearestReach : secondReach;
         double higherReach = nearestIsLower ? secondReach : nearestReach;
-        double bend = wobble * Mth.clamp(boundaryNoise.get(x, y, z), -1.0D, 1.0D);
+        double bend = wobble * Math.clamp(boundaryNoise.get(x, y, z), -1.0D, 1.0D);
         boolean lowerOwns = higherReach - lowerReach + bend > 0.0D;
         return lowerOwns == nearestIsLower ? nearest : second;
     }
@@ -263,7 +263,7 @@ class FluidReservoirCells {
     }
 
     private int exactSurfaceAt(int x, int z) {
-        return generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, randomState);
+        return generator.getFirstFreeHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, randomState);
     }
 
     /**

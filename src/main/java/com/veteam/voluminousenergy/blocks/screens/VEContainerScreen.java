@@ -41,11 +41,24 @@ public abstract class VEContainerScreen<T extends AbstractContainerMenu> extends
     }
 
     @Override
-    protected void extractLabels(@NotNull GuiGraphicsExtractor matrixStack, int mouseX, int mouseY) {
+    public void extractRenderState(@NotNull GuiGraphicsExtractor matrixStack) {
+        super.extractRenderState(matrixStack);
+        extractTooltip(matrixStack, matrixStack.mouseX(), matrixStack.mouseY());
+    }
+
+    /**
+     * Sets the tooltip for the screen's own areas, such as the power bar and tanks. Slot tooltips come
+     * from vanilla's slot widgets.
+     */
+    protected void extractTooltip(GuiGraphicsExtractor matrixStack, int mouseX, int mouseY) {
+    }
+
+    @Override
+    protected void extractLabels(@NotNull GuiGraphicsExtractor matrixStack) {
         this.renderables.stream().filter(renderable -> renderable instanceof ioMenuButton).forEach(button -> {
             ioMenuButton menuButton = (ioMenuButton) button;
-            if (menuButton.visible && menuButton.shouldIOBeOpen()) {
-                renderSlotAndTankLabels(matrixStack, mouseX, mouseY);
+            if (menuButton.isVisible() && menuButton.shouldIOBeOpen()) {
+                renderSlotAndTankLabels(matrixStack, matrixStack.mouseX(), matrixStack.mouseY());
             }
         });
     }
@@ -97,7 +110,7 @@ public abstract class VEContainerScreen<T extends AbstractContainerMenu> extends
     protected void setIOMenuAvailable(boolean available) {
         for (Renderable renderable : this.renderables) {
             if (renderable instanceof ioMenuButton menuButton) {
-                menuButton.visible = available;
+                menuButton.setVisible(available);
                 menuButton.active = available;
                 if (!available) {
                     menuButton.setCycled(false);

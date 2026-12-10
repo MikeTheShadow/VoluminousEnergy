@@ -46,6 +46,7 @@ public class VEGameTests {
         CoreTests.register(tests);
         ProcessorTests.register(tests);
         BlockTests.register(tests);
+        GaseousFluidFlowTests.register(tests);
         return tests;
     }
 

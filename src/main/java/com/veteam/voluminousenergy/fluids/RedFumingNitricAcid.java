@@ -11,11 +11,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.neoforged.neoforge.common.SoundActions;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
 public class RedFumingNitricAcid {
     public static final Identifier RFNA_STILL_TEXTURE = Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "block/fluids/rfna_still");
@@ -25,18 +24,12 @@ public class RedFumingNitricAcid {
     public static final float ACID_STRENGTH = 1.5F;
 
     public static FlowingFluid RED_FUMING_NITRIC_ACID;
-    public static FlowingFluid FLOWING_RED_FUMING_NITRIC_ACID;
     public static FumingAcidFlowingFluidBlock RED_FUMING_NITRIC_ACID_BLOCK;
     public static Item RED_FUMING_NITRIC_ACID_BUCKET;
 
     public static FlowingFluid RedFumingNitricAcidFluid() {
-        RED_FUMING_NITRIC_ACID = new BaseFlowingFluid.Source(RedFumingNitricAcid.properties);
+        RED_FUMING_NITRIC_ACID = new VEFlowingFluid(RedFumingNitricAcid.properties, () -> RED_FUMING_NITRIC_ACID_BLOCK, RedFumingNitricAcid.traits);
         return RED_FUMING_NITRIC_ACID;
-    }
-
-    public static FlowingFluid FlowingRedFumingNitricAcidFluid() {
-        FLOWING_RED_FUMING_NITRIC_ACID = new BaseFlowingFluid.Flowing(RedFumingNitricAcid.properties);
-        return FLOWING_RED_FUMING_NITRIC_ACID;
     }
 
     public static FumingAcidFlowingFluidBlock FlowingRedFumingNitricAcidBlock() {
@@ -50,31 +43,17 @@ public class RedFumingNitricAcid {
     }
 
 
-    public static final VEFluidType RFNA_FLUID_TYPE = new VEFluidType(FluidType.Properties.create()
+    public static final VEFluidTraits traits = new VEFluidTraits(VEFluidPhysics.WATERY, 1550, 0xFB7707, RFNA_STILL_TEXTURE, RFNA_FLOWING_TEXTURE);
+
+    public static final Fluid.Properties properties = VEFlowingFluid.properties("red_fuming_nitric_acid")
             .adjacentPathType(PathType.FIRE)
-            .canConvertToSource(false)
             .canDrown(true)
             .canExtinguish(false)
             .canHydrate(false)
             .canPushEntity(false)
-            .canConvertToSource(false)
-            .canSwim(false)
-            .lightLevel(0)
-            .density(1550)
-            .temperature(300)
-            .viscosity(1000)
-            .motionScale(0)
-            .fallDistanceModifier(0)
+            .lightEmission(0)
+            .fallDistanceMultiplier(0)
             .rarity(Rarity.COMMON)
             .supportsBoating(false)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY),
-            VEFluidPhysics.WATERY,
-            0xFB7707,
-            RFNA_STILL_TEXTURE,
-            RFNA_FLOWING_TEXTURE
-    );
-
-    public static final BaseFlowingFluid.Properties properties = new BaseFlowingFluid.Properties(() -> RFNA_FLUID_TYPE, () -> RED_FUMING_NITRIC_ACID, () -> FLOWING_RED_FUMING_NITRIC_ACID)
-            .block(() -> RED_FUMING_NITRIC_ACID_BLOCK).bucket(() -> RED_FUMING_NITRIC_ACID_BUCKET);
-
+            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY);
 }

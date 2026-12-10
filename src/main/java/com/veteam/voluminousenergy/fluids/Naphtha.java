@@ -11,11 +11,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.neoforged.neoforge.common.SoundActions;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
 public class Naphtha {
     public static final Identifier NAPHTHA_STILL_TEXTURE = Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "block/fluids/naphtha_still");
@@ -25,18 +24,12 @@ public class Naphtha {
 
 
     public static FlowingFluid NAPHTHA;
-    public static FlowingFluid FLOWING_NAPHTHA;
     public static VEFlowingFluidBlock NAPHTHA_BLOCK;
     public static Item NAPHTHA_BUCKET;
 
     public static FlowingFluid NaphthaFluid() {
-        NAPHTHA = new BaseFlowingFluid.Source(Naphtha.properties);
+        NAPHTHA = new VEFlowingFluid(Naphtha.properties, () -> NAPHTHA_BLOCK, Naphtha.traits);
         return NAPHTHA;
-    }
-
-    public static FlowingFluid FlowingNaphthaFluid() {
-        FLOWING_NAPHTHA = new BaseFlowingFluid.Flowing(Naphtha.properties);
-        return FLOWING_NAPHTHA;
     }
 
     public static VEFlowingFluidBlock FlowingNaphthaBlock() {
@@ -50,30 +43,17 @@ public class Naphtha {
     }
 
 
-    public static final VEFluidType NAPHTHA_FLUID_TYPE = new VEFluidType(FluidType.Properties.create()
+    public static final VEFluidTraits traits = new VEFluidTraits(VEFluidPhysics.THIN, 720, 0xAFAF6D, NAPHTHA_STILL_TEXTURE, NAPHTHA_FLOWING_TEXTURE);
+
+    public static final Fluid.Properties properties = VEFlowingFluid.properties("naphtha")
             .adjacentPathType(PathType.WATER)
-            .canConvertToSource(false)
             .canDrown(true)
             .canExtinguish(false)
             .canHydrate(false)
             .canPushEntity(false)
-            .canConvertToSource(false)
-            .canSwim(false)
-            .lightLevel(0)
-            .density(720)
-            .temperature(300)
-            .viscosity(550)
-            .motionScale(0)
-            .fallDistanceModifier(0)
+            .lightEmission(0)
+            .fallDistanceMultiplier(0)
             .rarity(Rarity.COMMON)
             .supportsBoating(false)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY),
-            VEFluidPhysics.THIN,
-            0xAFAF6D,
-            NAPHTHA_STILL_TEXTURE,
-            NAPHTHA_FLOWING_TEXTURE
-    );
-
-    public static final BaseFlowingFluid.Properties properties = new BaseFlowingFluid.Properties(() -> NAPHTHA_FLUID_TYPE, () -> NAPHTHA, () -> FLOWING_NAPHTHA)
-            .block(() -> NAPHTHA_BLOCK).bucket(() -> NAPHTHA_BUCKET);
+            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY);
 }

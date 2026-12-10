@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "voluminousenergy:light_fuel",
+    "voluminousenergy:oxygen",
+    "voluminousenergy:nitrogen",
+    "voluminousenergy:hydrogen",
+    "voluminousenergy:ammonia",
+    "voluminousenergy:natural_gas",
+    "voluminousenergy:compressed_air"
+  ]
+}

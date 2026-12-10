@@ -8,8 +8,8 @@ import com.veteam.voluminousenergy.util.TextUtil;
 import com.veteam.voluminousenergy.util.VERelationalTank;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -62,13 +62,13 @@ public class TankDirectionButton extends VEIOButton {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor matrixStack, int p_renderButton1, int p_renderButton2, float p_renderButton3) {
+    protected void extractContents(GuiGraphicsExtractor matrixStack) {
         if (!render) return;
 
         if (!isHovered) { // x: 96 y:20
-            matrixStack.blit(RenderPipelines.GUI_TEXTURED, texture, getX(), getY(), 0, 166, this.width, this.height, 256, 256);
+            matrixStack.blit(GuiPipeline.TEXTURED, texture, getX(), getY(), 0, 166, this.width, this.height, 256, 256);
         } else {
-            matrixStack.blit(RenderPipelines.GUI_TEXTURED, texture, getX(), getY(), 0, 186, this.width, this.height, 256, 256);
+            matrixStack.blit(GuiPipeline.TEXTURED, texture, getX(), getY(), 0, 186, this.width, this.height, 256, 256);
         }
 
         // Print text

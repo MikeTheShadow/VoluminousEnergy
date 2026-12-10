@@ -10,8 +10,8 @@ import com.veteam.voluminousenergy.tools.buttons.slots.SlotDirectionButton;
 import com.veteam.voluminousenergy.util.TextUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.Rect2i;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
@@ -51,11 +51,11 @@ public class StirlingGeneratorScreen extends VEContainerScreen<VEContainer> {
     }
 
     @Override
-    protected void extractLabels(@NotNull GuiGraphicsExtractor matrixStack, int mouseX, int mouseY) {
+    protected void extractLabels(@NotNull GuiGraphicsExtractor matrixStack) {
         TextUtil.renderShadowedText(matrixStack, this.font, TextUtil.translateVEBlock("stirling_generator"), 8, 6, WHITE_TEXT_STYLE);
         TextUtil.renderCenteredShadowedText(matrixStack, Minecraft.getInstance().font, Component.nullToEmpty(TextUtil.translateString("text.voluminousenergy.generating").getString() + ": " + tileEntity.getEnergy().getProduction() + " FE/t"), 90, 18, WHITE_TEXT_STYLE);
         TextUtil.renderShadowedText(matrixStack, this.font, TextUtil.translateString("container.inventory"), 8, (this.imageHeight - 96 + 2), WHITE_TEXT_STYLE);
-        super.extractLabels(matrixStack, mouseX, mouseY);
+        super.extractLabels(matrixStack);
     }
 
     @Override
@@ -86,10 +86,10 @@ public class StirlingGeneratorScreen extends VEContainerScreen<VEContainer> {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor matrixStack, int mouseX, int mouseY, float partialTicks) {
+    public void extractBackground(GuiGraphicsExtractor matrixStack) {
         int i = (this.width - this.imageWidth) / 2;
         int j = (this.height - this.imageHeight) / 2;
-        matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI, i, j, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
+        matrixStack.blit(GuiPipeline.TEXTURED, GUI, i, j, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
         if (tileEntity != null) {
             int progress = tileEntity.progressBurnCounterPX(14);
             int power = menu.powerScreen(49);
@@ -102,8 +102,8 @@ public class StirlingGeneratorScreen extends VEContainerScreen<VEContainer> {
                 p_blit_5_ = width of the x for the blit to be drawn (make variable for progress illusion on the x)
                 p_blit_6_ = width of the y for the blit to be drawn (make variable for progress illusion of the y)
              */
-            matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI, i + 81, j + (55 + (14 - progress)), 176, (14 - progress), 14, progress, 256, 256); // 55 = full, 55+14 = end
-            matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI, i + 11, j + (16 + (49 - power)), 176, 14 + (49 - power), 12, power, 256, 256);
+            matrixStack.blit(GuiPipeline.TEXTURED, GUI, i + 81, j + (55 + (14 - progress)), 176, (14 - progress), 14, progress, 256, 256); // 55 = full, 55+14 = end
+            matrixStack.blit(GuiPipeline.TEXTURED, GUI, i + 11, j + (16 + (49 - power)), 176, 14 + (49 - power), 12, power, 256, 256);
             drawIOSideHelper();
         }
     }

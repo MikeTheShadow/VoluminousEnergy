@@ -5,9 +5,9 @@ import com.veteam.voluminousenergy.tools.buttons.VEIOButton;
 import com.veteam.voluminousenergy.tools.networking.packets.TankBoolPacket;
 import com.veteam.voluminousenergy.util.VERelationalTank;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -31,13 +31,13 @@ public class TankBoolButton extends VEIOButton {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor matrixStack, int p_renderButton1, int p_renderButton2, float p_renderButton3) {
+    protected void extractContents(GuiGraphicsExtractor matrixStack) {
         if (!render) return;
         enable = this.tank.getSideStatus();
         if (!enable) {
-            matrixStack.blit(RenderPipelines.GUI_TEXTURED, texture, getX(), getY(), 213, 0, this.width, this.height, 256, 256);
+            matrixStack.blit(GuiPipeline.TEXTURED, texture, getX(), getY(), 213, 0, this.width, this.height, 256, 256);
         } else {
-            matrixStack.blit(RenderPipelines.GUI_TEXTURED, texture, getX(), getY(), 213, 15, this.width, this.height, 256, 256);
+            matrixStack.blit(GuiPipeline.TEXTURED, texture, getX(), getY(), 213, 15, this.width, this.height, 256, 256);
         }
     }
 

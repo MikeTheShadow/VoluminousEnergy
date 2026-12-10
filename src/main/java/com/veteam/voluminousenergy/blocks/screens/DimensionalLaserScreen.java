@@ -14,8 +14,8 @@ import com.veteam.voluminousenergy.tools.sidemanager.VESlotManager;
 import com.veteam.voluminousenergy.util.TextUtil;
 import com.veteam.voluminousenergy.util.VEFluidTank;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.Rect2i;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
@@ -39,9 +39,9 @@ public class DimensionalLaserScreen extends VEContainerScreen<VEContainer> {
     }
 
     @Override
-    public void extractRenderState(@NotNull GuiGraphicsExtractor matrixStack, int mouseX, int mouseY, float partialTicks) {
+    public void extractRenderState(@NotNull GuiGraphicsExtractor matrixStack) {
         setIOMenuAvailable(isStructureValid());
-        super.extractRenderState(matrixStack, mouseX, mouseY, partialTicks);
+        super.extractRenderState(matrixStack);
     }
 
     @Override
@@ -92,7 +92,7 @@ public class DimensionalLaserScreen extends VEContainerScreen<VEContainer> {
     }
 
     @Override
-    protected void extractLabels(@NotNull GuiGraphicsExtractor matrixStack, int mouseX, int mouseY) {
+    protected void extractLabels(@NotNull GuiGraphicsExtractor matrixStack) {
 
         DimensionalLaserRecipeProcessor processor = (DimensionalLaserRecipeProcessor) tileEntity.getRecipeProcessor();
 
@@ -100,7 +100,7 @@ public class DimensionalLaserScreen extends VEContainerScreen<VEContainer> {
             TextUtil.renderShadowedText(matrixStack, this.font, TextUtil.translateVEBlock("dimensional_laser"), 8, 6, WHITE_TEXT_STYLE);
             TextUtil.renderShadowedText(matrixStack, this.font, TextUtil.translateString("container.inventory"), 8, (this.imageWidth - 96 - 8), WHITE_TEXT_STYLE);
         }
-        super.extractLabels(matrixStack, mouseX, mouseY);
+        super.extractLabels(matrixStack);
     }
 
     @Override
@@ -153,10 +153,10 @@ public class DimensionalLaserScreen extends VEContainerScreen<VEContainer> {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor matrixStack, int mouseX, int mouseY, float partialTicks) {
+    public void extractBackground(GuiGraphicsExtractor matrixStack) {
         int i = (this.width - this.imageWidth) / 2;
         int j = (this.height - this.imageHeight) / 2;
-        matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI, i, j, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
+        matrixStack.blit(GuiPipeline.TEXTURED, GUI, i, j, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
         DimensionalLaserRecipeProcessor processor = (DimensionalLaserRecipeProcessor) tileEntity.getRecipeProcessor();
         if (processor.isMultiBlockValid(tileEntity)) {
             int progress = tileEntity.progressProcessingCounterPX(17); // 17 vertical, 15 horz for Dimensional Laser
@@ -170,16 +170,16 @@ public class DimensionalLaserScreen extends VEContainerScreen<VEContainer> {
                 p_blit_5_ = width of the x for the blit to be drawn (make variable for progress illusion on the x)
                 p_blit_6_ = width of the y for the blit to be drawn (make variable for progress illusion of the y)
              */
-            matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI, i + 97, j + 34, 176, 0, 15, progress, 256, 256);
-            matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI, i + 11, j + (16 + (49 - power)), 176, 24 + (49 - power), 12, power, 256, 256);
+            matrixStack.blit(GuiPipeline.TEXTURED, GUI, i + 97, j + 34, 176, 0, 15, progress, 256, 256);
+            matrixStack.blit(GuiPipeline.TEXTURED, GUI, i + 11, j + (16 + (49 - power)), 176, 24 + (49 - power), 12, power, 256, 256);
 
             VERender.renderGuiTank(matrixStack, tileEntity.getLevel(), tileEntity.getBlockPos(), this.getFluidStackFromTank(), tileEntity.getTankCapacity(0), i + 119, j + 18, 0, 12, 50);
 
             drawIOSideHelper();
             // Upgrade slot
-            matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI_TOOLS, i + 129, j - 16, 0, 0, 18, 18, 256, 256);
+            matrixStack.blit(GuiPipeline.TEXTURED, GUI_TOOLS, i + 129, j - 16, 0, 0, 18, 18, 256, 256);
         } else {
-            matrixStack.blit(RenderPipelines.GUI_TEXTURED, MULTIBLOCK_WARN, i, j, 0, 0, 174, 82, 256, 256);
+            matrixStack.blit(GuiPipeline.TEXTURED, MULTIBLOCK_WARN, i, j, 0, 0, 174, 82, 256, 256);
             TextUtil.renderShadowedText(matrixStack, this.font, TextUtil.translateString("text.voluminousenergy.multiblock_warn"), i + 48, j + 14, WHITE_TEXT_STYLE);
             TextUtil.renderShadowedText(matrixStack, this.font, TextUtil.translateString("text.voluminousenergy.multiblock.dimensional_laser.requirements"), i + 8, j + 32, WHITE_TEXT_STYLE);
             TextUtil.renderShadowedText(matrixStack, this.font, TextUtil.translateString("text.voluminousenergy.multiblock.needed_below"), i + 8, j + 48, WHITE_TEXT_STYLE);

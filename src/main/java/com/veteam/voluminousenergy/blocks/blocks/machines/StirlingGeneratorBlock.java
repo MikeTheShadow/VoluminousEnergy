@@ -11,7 +11,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -24,7 +24,7 @@ import java.util.List;
 public class StirlingGeneratorBlock extends VEFaceableMachineBlock {
     public StirlingGeneratorBlock() {
         super(Properties.of().setId(VERegistryHelper.currentBlockId())
-                .sound(SoundType.METAL)
+                .sound(BlockSoundSets.METAL)
                 .strength(2.0f)
                 .lightLevel(l -> l.getValue(LIT) ? 13 : 0)
                 .requiresCorrectToolForDrops()

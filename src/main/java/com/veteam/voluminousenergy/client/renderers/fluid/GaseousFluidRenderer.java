@@ -1,15 +1,15 @@
 package com.veteam.voluminousenergy.client.renderers.fluid;
 
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.FluidModel;
 import net.minecraft.client.renderer.block.FluidRenderer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.CardinalLighting;
@@ -20,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.client.fluid.CustomFluidRenderer;
+import org.joml.Vector3f;
 
 /**
  * A vertical mirror of vanilla's {@link FluidRenderer#tesselate}, for fluids that pool
@@ -35,7 +36,6 @@ public class GaseousFluidRenderer implements CustomFluidRenderer {
     @Override
     public boolean renderFluid(FluidRenderer fluidRenderer, FluidState fluidState, BlockAndTintGetter level, BlockPos pos, FluidRenderer.Output output, BlockState blockState) {
         FluidModel model = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(fluidState);
-        VertexConsumer buffer = output.getBuilder(model.layer());
         TextureAtlasSprite stillSprite = model.stillMaterial().sprite();
         TextureAtlasSprite flowingSprite = model.flowingMaterial().sprite();
         TextureAtlasSprite overlaySprite = model.overlayMaterial() != null ? model.overlayMaterial().sprite() : null;
@@ -87,9 +87,7 @@ public class GaseousFluidRenderer implements CustomFluidRenderer {
             heightSW = calculateAverageHeight(level, fluid, ownHeight, southHeight, westHeight, pos.south().west());
         }
 
-        float localX = (float) (pos.getX() & 15);
-        float localY = (float) (pos.getY() & 15);
-        float localZ = (float) (pos.getZ() & 15);
+        QuadSink quads = new QuadSink(output, model.layer(), pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, tint);
         float capEdge = renderCapFace ? 0.001F : 0.0F;
 
         if (renderSurfaceFace && !isFaceOccludedByNeighbor(Direction.DOWN, Math.min(Math.min(heightNW, heightSW), Math.min(heightSE, heightNE)), belowState)) {
@@ -126,17 +124,15 @@ public class GaseousFluidRenderer implements CustomFluidRenderer {
             }
 
             int light = getLightCoords(level, pos.below());
-            int color = ARGB.scaleRGB(tint, cardinalLighting.down());
+            float shade = cardinalLighting.down();
+            Corner northWest = new Corner(0.0F, flipY(heightNW), 0.0F, u0, v0);
+            Corner northEast = new Corner(1.0F, flipY(heightNE), 0.0F, u3, v3);
+            Corner southEast = new Corner(1.0F, flipY(heightSE), 1.0F, u2, v2);
+            Corner southWest = new Corner(0.0F, flipY(heightSW), 1.0F, u1, v1);
 
-            vertex(buffer, localX + 0.0F, localY + flipY(heightNW), localZ + 0.0F, color, u0, v0, light);
-            vertex(buffer, localX + 1.0F, localY + flipY(heightNE), localZ + 0.0F, color, u3, v3, light);
-            vertex(buffer, localX + 1.0F, localY + flipY(heightSE), localZ + 1.0F, color, u2, v2, light);
-            vertex(buffer, localX + 0.0F, localY + flipY(heightSW), localZ + 1.0F, color, u1, v1, light);
+            quads.put(Direction.DOWN, shade, light, northWest, northEast, southEast, southWest);
             if (fluidState.shouldRenderBackwardUpFace(level, pos.below())) {
-                vertex(buffer, localX + 0.0F, localY + flipY(heightNW), localZ + 0.0F, color, u0, v0, light);
-                vertex(buffer, localX + 0.0F, localY + flipY(heightSW), localZ + 1.0F, color, u1, v1, light);
-                vertex(buffer, localX + 1.0F, localY + flipY(heightSE), localZ + 1.0F, color, u2, v2, light);
-                vertex(buffer, localX + 1.0F, localY + flipY(heightNE), localZ + 0.0F, color, u3, v3, light);
+                quads.put(Direction.UP, shade, light, northWest, southWest, southEast, northEast);
             }
         }
 
@@ -146,11 +142,11 @@ public class GaseousFluidRenderer implements CustomFluidRenderer {
             float v0 = stillSprite.getV0();
             float v1 = stillSprite.getV1();
             int light = getLightCoords(level, pos);
-            int color = ARGB.scaleRGB(tint, cardinalLighting.up());
-            vertex(buffer, localX + 1.0F, localY + flipY(capEdge), localZ + 1.0F, color, u1, v1, light);
-            vertex(buffer, localX + 1.0F, localY + flipY(capEdge), localZ, color, u1, v0, light);
-            vertex(buffer, localX, localY + flipY(capEdge), localZ, color, u0, v0, light);
-            vertex(buffer, localX, localY + flipY(capEdge), localZ + 1.0F, color, u0, v1, light);
+            quads.put(Direction.UP, cardinalLighting.up(), light,
+                    new Corner(1.0F, flipY(capEdge), 1.0F, u1, v1),
+                    new Corner(1.0F, flipY(capEdge), 0.0F, u1, v0),
+                    new Corner(0.0F, flipY(capEdge), 0.0F, u0, v0),
+                    new Corner(0.0F, flipY(capEdge), 1.0F, u0, v1));
         }
 
         int sideLight = getLightCoords(level, pos);
@@ -168,40 +164,40 @@ public class GaseousFluidRenderer implements CustomFluidRenderer {
                 case NORTH -> {
                     surfaceNear = heightNW;
                     surfaceFar = heightNE;
-                    xNear = localX;
-                    xFar = localX + 1.0F;
-                    zNear = localZ + 0.001F;
-                    zFar = localZ + 0.001F;
+                    xNear = 0.0F;
+                    xFar = 1.0F;
+                    zNear = 0.001F;
+                    zFar = 0.001F;
                     renderSide = renderNorth;
                     neighborState = northState;
                 }
                 case SOUTH -> {
                     surfaceNear = heightSE;
                     surfaceFar = heightSW;
-                    xNear = localX + 1.0F;
-                    xFar = localX;
-                    zNear = localZ + 1.0F - 0.001F;
-                    zFar = localZ + 1.0F - 0.001F;
+                    xNear = 1.0F;
+                    xFar = 0.0F;
+                    zNear = 1.0F - 0.001F;
+                    zFar = 1.0F - 0.001F;
                     renderSide = renderSouth;
                     neighborState = southState;
                 }
                 case WEST -> {
                     surfaceNear = heightSW;
                     surfaceFar = heightNW;
-                    xNear = localX + 0.001F;
-                    xFar = localX + 0.001F;
-                    zNear = localZ + 1.0F;
-                    zFar = localZ;
+                    xNear = 0.001F;
+                    xFar = 0.001F;
+                    zNear = 1.0F;
+                    zFar = 0.0F;
                     renderSide = renderWest;
                     neighborState = westState;
                 }
                 default -> {
                     surfaceNear = heightNE;
                     surfaceFar = heightSE;
-                    xNear = localX + 1.0F - 0.001F;
-                    xFar = localX + 1.0F - 0.001F;
-                    zNear = localZ;
-                    zFar = localZ + 1.0F;
+                    xNear = 1.0F - 0.001F;
+                    xFar = 1.0F - 0.001F;
+                    zNear = 0.0F;
+                    zFar = 1.0F;
                     renderSide = renderEast;
                     neighborState = eastState;
                 }
@@ -218,17 +214,15 @@ public class GaseousFluidRenderer implements CustomFluidRenderer {
                 float vFar = sideSprite.getV((1.0F - surfaceFar) * 0.5F);
                 float vCap = sideSprite.getV(0.5F);
                 float axisShade = direction.getAxis() == Direction.Axis.Z ? cardinalLighting.north() : cardinalLighting.west();
-                int color = ARGB.scaleRGB(tint, cardinalLighting.up() * axisShade);
+                float shade = cardinalLighting.up() * axisShade;
+                Corner capNear = new Corner(xNear, 1.0F, zNear, u0, vCap);
+                Corner capFar = new Corner(xFar, 1.0F, zFar, u1, vCap);
+                Corner surfaceCornerFar = new Corner(xFar, flipY(surfaceFar), zFar, u1, vFar);
+                Corner surfaceCornerNear = new Corner(xNear, flipY(surfaceNear), zNear, u0, vNear);
 
-                vertex(buffer, xNear, localY + 1.0F, zNear, color, u0, vCap, sideLight);
-                vertex(buffer, xFar, localY + 1.0F, zFar, color, u1, vCap, sideLight);
-                vertex(buffer, xFar, localY + flipY(surfaceFar), zFar, color, u1, vFar, sideLight);
-                vertex(buffer, xNear, localY + flipY(surfaceNear), zNear, color, u0, vNear, sideLight);
+                quads.put(direction, shade, sideLight, capNear, capFar, surfaceCornerFar, surfaceCornerNear);
                 if (!isOverlay) {
-                    vertex(buffer, xNear, localY + flipY(surfaceNear), zNear, color, u0, vNear, sideLight);
-                    vertex(buffer, xFar, localY + flipY(surfaceFar), zFar, color, u1, vFar, sideLight);
-                    vertex(buffer, xFar, localY + 1.0F, zFar, color, u1, vCap, sideLight);
-                    vertex(buffer, xNear, localY + 1.0F, zNear, color, u0, vCap, sideLight);
+                    quads.put(direction.getOpposite(), shade, sideLight, surfaceCornerNear, surfaceCornerFar, capFar, capNear);
                 }
             }
         }
@@ -268,11 +262,11 @@ public class GaseousFluidRenderer implements CustomFluidRenderer {
     }
 
     private static float getHeight(BlockAndTintGetter level, Fluid fluid, BlockPos pos, BlockState blockState, FluidState fluidState) {
-        if (!fluid.isSame(fluidState.getType())) {
+        if (!fluidState.is(fluid)) {
             return blockState.isSolid() ? -1.0F : 0.0F;
         }
         BlockState belowState = level.getBlockState(pos.below());
-        return fluid.isSame(belowState.getFluidState().getType()) ? 1.0F : fluidState.getOwnHeight();
+        return belowState.getFluidState().is(fluid) ? 1.0F : fluidState.getOwnHeight();
     }
 
     private static boolean isNeighborStateHidingOverlay(FluidState selfState, BlockState otherState, Direction neighborFace) {
@@ -295,7 +289,25 @@ public class GaseousFluidRenderer implements CustomFluidRenderer {
         return LightCoordsUtil.max(LightCoordsUtil.getLightCoords(level, pos), LightCoordsUtil.getLightCoords(level, pos.above()));
     }
 
-    private static void vertex(VertexConsumer buffer, float x, float y, float z, int color, float u, float v, int light) {
-        buffer.addVertex(x, y, z, color, u, v, OverlayTexture.NO_OVERLAY, light, 0.0F, 1.0F, 0.0F);
+    private record Corner(float x, float y, float z, float u, float v) {
+        private Vector3f position() {
+            return new Vector3f(x, y, z);
+        }
+
+        private long uv() {
+            return UVPair.pack(u, v);
+        }
+    }
+
+    /**
+     * Where one block's quads go. Corners are relative to the block, and the shade of a face is its
+     * brightness while the tint stays the same for every face.
+     */
+    private record QuadSink(FluidRenderer.Output output, ChunkSectionLayer layer, float x, float y, float z, int tint) {
+        private void put(Direction face, float shade, int light, Corner first, Corner second, Corner third, Corner fourth) {
+            BakedQuad quad = new BakedQuad(first.position(), second.position(), third.position(), fourth.position(),
+                    first.uv(), second.uv(), third.uv(), fourth.uv(), face, null);
+            output.put(layer, x, y, z, quad, tint, Math.round(shade * 255.0F) & 0xFF, light);
+        }
     }
 }

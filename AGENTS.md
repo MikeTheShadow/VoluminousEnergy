@@ -4,7 +4,7 @@ Rules for any automated contributor (Claude, Codex, Copilot, Serena-driven agent
 code, comments, or commits in Voluminous Energy. They are binding. When a rule here conflicts with
 your tool's defaults, this file wins.
 
-This file is tracked per branch and describes `26.3-dev`. Other version branches carry their own
+This file is tracked per branch and describes `26.4-dev`. Other version branches carry their own
 copy; do not document another branch's APIs or quirks here.
 
 ## Precedence
@@ -37,14 +37,14 @@ If unsure, propose. The first change touching an area also writes its baseline r
 
 ### This branch
 
-`26.3-dev` ports the mod to Minecraft 26.3 on NeoForge 26.3 and Java 25, with official Mojang
+`26.4-dev` ports the mod to Minecraft 26.4 on NeoForge 26.4 and Java 25, with official Mojang
 names. Resource ids are `Identifier`. Versions live in `gradle.properties`. The default branch is `1.21.1-dev`.
 
 Other long-lived version branches receive independent work (see the README). If a change belongs on
 another branch, say so instead of writing it here, and note any follow-up port in the proposal.
 
-Work branches are cut from `26.3-dev` and named `<mc-version>-<short-kebab-description>`, prefixed
-with the Minecraft version they target: `26.3-oil-feature-rework`, never `oil-feature-rework`.
+Work branches are cut from `26.4-dev` and named `<mc-version>-<short-kebab-description>`, prefixed
+with the Minecraft version they target: `26.4-oil-feature-rework`, never `oil-feature-rework`.
 
 ## Architecture you must respect
 
@@ -75,7 +75,7 @@ Machines are assembled declaratively, not with one bespoke class per layer. A ma
 - A `VETileEntityFactory` in `VETileEntities`, configured by builder calls: energy storage, tanks
   (`FluidInputTank`, `FluidOutputTank`), recipe type, inventory validator, and recipe processor.
 - A `VEContainerFactory` in `VEContainers`, built from `addSlot(x, y, <SlotType>(direction))` calls.
-- A `Screen` class in `blocks/screens/`, registered in `VESetup`.
+- A `Screen` class in `blocks/screens/`, registered in `client/VEClientRegistry`.
 - Behaviour goes in a processor under `recipe/processor/` (`BasicProcessor` for ordinary recipe
   machines, or a dedicated `AbstractRecipeProcessor` subclass). Slot rules go in an
   `AbstractItemStackValidator` under `blocks/tiles/inventory/`.
@@ -92,7 +92,11 @@ per-machine tile or container class when the factory can express it; extend the 
 - Client-only code is reached only through a client event subscriber, never `@OnlyIn`, which
   NeoForge no longer strips. Server-safe code must not touch client classes; a dedicated server
   crash has already forced one config option out of the mod.
-- Gases are identified by their fluid type (`VEFlowingGasFluid`), not by a render flag.
+- A fluid is one registration covering source and flowing. Its movement, density, colour, and
+  textures come from `VEFlowingFluid` and its `VEFluidTraits`. `state.is(fluid)` matches both, so
+  test `isSource()` where only one is meant.
+- Call fluids that are gases "gaseous fluids". They are identified by their class
+  (`VEFlowingGasFluid`), not by a render flag.
 - Nullability annotations: `org.jetbrains.annotations.NotNull`/`Nullable` (the dominant choice). Do
   not add new `javax.annotation` imports.
 - Logging goes through `VoluminousEnergy.LOGGER` with `{}` placeholders. No new `System.out`.
@@ -120,7 +124,7 @@ There is no formatter or linter configured. Match the file you are in, and in ne
 - Do not mark classes `final` by default; the codebase does not. Utility classes get a private
   constructor.
 - `record`s are fine for plain data carriers. `var` is rare here; spell types out.
-- Spelling of identifiers follows the code nearby (`colourTint` in `VEFluidType`, `Color` where
+- Spelling of identifiers follows the code nearby (`overlayColour` in `VEFluidTraits`, `Color` where
   vanilla uses it). Do not rename existing identifiers to normalize spelling.
 - Do not reformat, reorder, or tidy code you were not asked to touch. Keep diffs to the change.
 

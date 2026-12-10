@@ -98,11 +98,11 @@ public abstract class VEContainer extends AbstractContainerMenu {
      */
     void layoutPlayerInventorySlots() {
         // Player inventory
-        addSlotBox(playerInventory, 9, 8, 84, 9, 18, 3, 18);
+        addSlotBox(playerInventory, 9, 8, 84, 9, 18, 3, 18, Slot.Section.INVENTORY);
 
         // Hotbar
         int hotBar = 84 + 58;
-        addSlotRange(playerInventory, 0, 8, hotBar, 9, 18);
+        addSlotRange(playerInventory, 0, 8, hotBar, 9, 18, Slot.Section.HOTBAR);
     }
 
     @Override
@@ -114,9 +114,9 @@ public abstract class VEContainer extends AbstractContainerMenu {
         return tileEntity;
     }
 
-    protected int addSlotRange(Inventory inventory, int index, int x, int y, int amount, int dx) {
+    protected int addSlotRange(Inventory inventory, int index, int x, int y, int amount, int dx, Slot.Section section) {
         for (int i = 0; i < amount; i++) {
-            addSlot(new Slot(inventory, index, x, y));
+            addSlot(new Slot(inventory, index, x, y, section));
             x += dx;
             index++;
         }
@@ -124,9 +124,9 @@ public abstract class VEContainer extends AbstractContainerMenu {
     }
 
     protected int addSlotBox(Inventory inventory, int index, int x, int y, int horAmount, int dx, int verAmount,
-            int dy) {
+            int dy, Slot.Section section) {
         for (int j = 0; j < verAmount; j++) {
-            index = addSlotRange(inventory, index, x, y, horAmount, dx);
+            index = addSlotRange(inventory, index, x, y, horAmount, dx, section);
             y += dy;
         }
         return index;

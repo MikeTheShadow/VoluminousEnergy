@@ -10,33 +10,25 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.neoforged.neoforge.common.SoundActions;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
 public class Oxygen {
     public static final Identifier OXYGEN_STILL_TEXTURE = Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "block/fluids/oxygen_still");
     public static final Identifier OXYGEN_FLOWING_TEXTURE = Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "block/fluids/oxygen_flowing");
 
-    public static Block.Properties stdProp = Block.Properties.of().setId(VERegistryHelper.currentBlockId()).noCollision().strength(100.0F).noLootTable().replaceable().pushReaction(PushReaction.POPPED).liquid().sound(SoundType.EMPTY);
+    public static Block.Properties stdProp = Block.Properties.of().setId(VERegistryHelper.currentBlockId()).noCollision().strength(100.0F).noLootTable().replaceable().pushReaction(PushReaction.POPPED).liquid().noSound();
 
     public static FlowingFluid OXYGEN;
-    public static FlowingFluid FLOWING_OXYGEN;
     public static VEFlowingFluidBlock OXYGEN_BLOCK;
     public static Item OXYGEN_BUCKET;
 
     public static FlowingFluid OxygenFluid() {
-        OXYGEN = new VEFlowingGasFluid.Source(Oxygen.properties, 4);
+        OXYGEN = new VEFlowingGasFluid(Oxygen.properties, () -> OXYGEN_BLOCK, Oxygen.traits, 4);
         return OXYGEN;
-    }
-
-    public static FlowingFluid FlowingOxygenFluid() {
-        FLOWING_OXYGEN = new VEFlowingGasFluid.Flowing(Oxygen.properties, 4);
-        return FLOWING_OXYGEN;
     }
 
     public static VEFlowingFluidBlock FlowingOxygenBlock() {
@@ -49,30 +41,17 @@ public class Oxygen {
         return OXYGEN_BUCKET;
     }
 
-    public static final VEFluidType OXYGEN_FLUID_TYPE = new VEFluidType(FluidType.Properties.create()
+    public static final VEFluidTraits traits = new VEFluidTraits(VEFluidPhysics.GAS, 0, 0xA5BCBC, OXYGEN_STILL_TEXTURE, OXYGEN_FLOWING_TEXTURE);
+
+    public static final Fluid.Properties properties = VEFlowingFluid.properties("oxygen")
             .adjacentPathType(PathType.LAVA)
-            .canConvertToSource(false)
             .canDrown(false)
             .canExtinguish(false)
             .canHydrate(false)
             .canPushEntity(false)
-            .canConvertToSource(false)
-            .canSwim(false)
-            .lightLevel(0)
-            .density(0)
-            .temperature(300)
-            .viscosity(20)
-            .motionScale(0)
-            .fallDistanceModifier(1.0F)
+            .lightEmission(0)
+            .fallDistanceMultiplier(1.0F)
             .rarity(Rarity.COMMON)
             .supportsBoating(false)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY),
-            VEFluidPhysics.GAS,
-            0xA5BCBC,
-            OXYGEN_STILL_TEXTURE,
-            OXYGEN_FLOWING_TEXTURE
-    );
-
-    public static final BaseFlowingFluid.Properties properties = new BaseFlowingFluid.Properties(() -> OXYGEN_FLUID_TYPE, () -> OXYGEN, () -> FLOWING_OXYGEN)
-            .block(() -> OXYGEN_BLOCK).bucket(() -> OXYGEN_BUCKET);
+            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY);
 }

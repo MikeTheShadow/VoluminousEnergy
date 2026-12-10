@@ -143,6 +143,7 @@ public class RecipeTests {
         tests.add(GameTestDefinition.of("recipe_hydroponic_fluid_result", 20, RecipeTests::hydroponicFluidResult));
         tests.add(GameTestDefinition.of("recipe_lasing_codec_round_trip", 20, RecipeTests::lasingCodecRoundTrip));
         tests.add(GameTestDefinition.of("recipe_blasting_heat_fluids_per_recipe", 20, RecipeTests::blastingHeatFluidsPerRecipe));
+        tests.add(GameTestDefinition.of("recipe_blasting_data_map_heats_fluid", 20, RecipeTests::blastingDataMapHeatsFluid));
         tests.add(GameTestDefinition.of("recipe_blasting_heat_source_drain", 20, RecipeTests::blastingHeatSourceDrain));
         tests.add(GameTestDefinition.of("recipe_blasting_heat_source_codec", 20, RecipeTests::blastingHeatSourceCodec));
         tests.add(GameTestDefinition.of("recipe_primitive_charring_counts", 3 * CHARRING_TICKS, RecipeTests::primitiveCharringCounts));
@@ -434,11 +435,25 @@ public class RecipeTests {
     }
 
     /**
+     * A fluid's heat comes from the fluid temperature data map, which a datapack can set: the test
+     * datapack makes Tree Sap 1000 K.
+     */
+    private static void blastingDataMapHeatsFluid(GameTestHelper helper) {
+        Fluid treeSap = VEFluids.TREE_SAP_REG.get();
+        helper.assertValueEqual(IndustrialBlastingRecipe.getTemperature(treeSap), 1000, "temperature from the data map");
+        helper.assertValueEqual(IndustrialBlastingRecipe.getTemperature(VEFluids.CRUDE_OIL_REG.get()), 300, "temperature without an entry");
+        helper.assertTrue(blastingAt(900).getHotEnoughFluids().contains(treeSap), "the heated fluid is not a heat source at 900 K");
+        helper.assertFalse(blastingAt(1100).getHotEnoughFluids().contains(treeSap), "the heated fluid is a heat source above its temperature");
+        GameTestLog.pass(helper, "recipe_blasting_data_map_heats_fluid", "");
+    }
+
+    /**
      * Each blasting recipe lists the fluids hot enough for its own minimum heat, whichever recipe is
      * asked first, and a fluid exactly at the minimum heat counts.
      */
     private static void blastingHeatFluidsPerRecipe(GameTestHelper helper) {
-        int lavaTemperature = Fluids.LAVA.getFluidType().getTemperature();
+        int lavaTemperature = IndustrialBlastingRecipe.getTemperature(Fluids.LAVA);
+        helper.assertValueEqual(lavaTemperature, 1300, "lava temperature");
         GameTestLog.value("recipe_blasting_heat_fluids_per_recipe", "lava_temperature", lavaTemperature);
 
         List<Fluid> steelHeat = blastingAt(900).getHotEnoughFluids();
@@ -685,7 +700,7 @@ public class RecipeTests {
             Optional<RecipeHolder<?>> holder = helper.getLevel().recipeAccess().byKey(key);
             helper.assertTrue(holder.isPresent(), id + " not loaded");
             DimensionalLaserRecipe recipe = (DimensionalLaserRecipe) holder.get().value();
-            helper.assertTrue(recipe.getRegionFluid().isSame(NaturalGas.NATURAL_GAS), id + " does not yield natural gas");
+            helper.assertTrue(recipe.getRegionFluid() == NaturalGas.NATURAL_GAS, id + " does not yield natural gas");
             GameTestLog.assertEqual(helper, recipe.getMinimumAmount(), 125, id + " minimum amount");
             GameTestLog.assertEqual(helper, recipe.getMaximumAmount(), 155, id + " maximum amount");
         }
@@ -698,7 +713,7 @@ public class RecipeTests {
                 .toList();
         for (RecipeHolder<?> holder : recipes) {
             Fluid regionFluid = ((DimensionalLaserRecipe) holder.value()).getRegionFluid();
-            helper.assertTrue(regionFluid.isSame(CrudeOil.CRUDE_OIL) || regionFluid.isSame(NaturalGas.NATURAL_GAS),
+            helper.assertTrue(regionFluid == CrudeOil.CRUDE_OIL || regionFluid == NaturalGas.NATURAL_GAS,
                     holder.id().identifier() + " yields " + BuiltInRegistries.FLUID.getKey(regionFluid) + ", not raw petroleum");
         }
         GameTestLog.pass(helper, "recipe_lasing_region_fluids", "recipes=" + recipes.size());

@@ -9,8 +9,8 @@ import com.veteam.voluminousenergy.tools.buttons.slots.SlotDirectionButton;
 import com.veteam.voluminousenergy.util.TextUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.Rect2i;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
@@ -71,14 +71,14 @@ public class PrimitiveStirlingGeneratorScreen extends VEContainerScreen<VEContai
     }
 
     @Override
-    protected void extractLabels(@NotNull GuiGraphicsExtractor matrixStack, int mouseX, int mouseY) {
+    protected void extractLabels(@NotNull GuiGraphicsExtractor matrixStack) {
         TextUtil.renderShadowedText(matrixStack, this.font, TextUtil.translateVEBlock("primitivestirlinggenerator"), 8, 6, WHITE_TEXT_STYLE);
 
         int generationRate = tileEntity.getEnergy().getProduction();
         TextUtil.renderCenteredShadowedText(matrixStack, Minecraft.getInstance().font, Component.nullToEmpty(TextUtil.translateString("text.voluminousenergy.generating").getString() + ": " + generationRate + " FE/t"), 90, 18, WHITE_TEXT_STYLE);
         TextUtil.renderShadowedText(matrixStack, this.font, TextUtil.translateString("container.inventory"), 8, (this.imageHeight - 96 + 2), WHITE_TEXT_STYLE);
 
-        super.extractLabels(matrixStack, mouseX, mouseY);
+        super.extractLabels(matrixStack);
     }
 
     @Override
@@ -88,15 +88,15 @@ public class PrimitiveStirlingGeneratorScreen extends VEContainerScreen<VEContai
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor matrixStack, int mouseX, int mouseY, float partialTicks) {
+    public void extractBackground(GuiGraphicsExtractor matrixStack) {
         int i = (this.width - this.imageWidth) / 2;
         int j = (this.height - this.imageHeight) / 2;
-        matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI, i, j, 0, 0, this.imageWidth, this.imageHeight, 256, 256); // Actual Gui
+        matrixStack.blit(GuiPipeline.TEXTURED, GUI, i, j, 0, 0, this.imageWidth, this.imageHeight, 256, 256); // Actual Gui
         if (tileEntity != null) {
             int power = menu.powerScreen(49);
             int progress = tileEntity.progressBurnCounterPX(14);
-            matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI, i + 81, j + (55 + (14 - progress)), 176, (14 - progress), 14, progress, 256, 256); // 55 = full, 55+14 = end
-            matrixStack.blit(RenderPipelines.GUI_TEXTURED, GUI, i + 11, j + (16 + (49 - power)), 176, 14 + (49 - power), 12, power, 256, 256);
+            matrixStack.blit(GuiPipeline.TEXTURED, GUI, i + 81, j + (55 + (14 - progress)), 176, (14 - progress), 14, progress, 256, 256); // 55 = full, 55+14 = end
+            matrixStack.blit(GuiPipeline.TEXTURED, GUI, i + 11, j + (16 + (49 - power)), 176, 14 + (49 - power), 12, power, 256, 256);
             drawIOSideHelper();
         }
     }

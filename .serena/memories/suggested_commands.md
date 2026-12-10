@@ -7,6 +7,8 @@ Always `./gradlew`, never a global `gradle`.
 - `runGameTestServer`: runs the gametests in `src/gametest/` (machines, items, loot, deposits); optional failures mark known gaps.
 - `python3 -I src/gametest/autotest/autotest.py --dir <scratch> t0..t5|all`: the port test plan in throwaway worlds.
 - `--stop`: run first if `clean` fails with "Unable to delete build".
+- `compileGametestJava`: compile check for `src/gametest`, which `build` does not cover.
+- While NeoForge is a beta, `neo_version_range` must start at the beta version: Maven sorts `x.y.0.0-beta` below `x.y`.
 
 No unit tests, lint, or formatter. A task is done when:
 1. `./gradlew compileJava` passes.

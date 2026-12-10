@@ -102,13 +102,13 @@ public class CreativeFluidScanner extends Item {
 
                     fluid = items.get(0).getA();
 
-                    if (fluid.isSame(VEFluids.CRUDE_OIL_REG.get().getFlowing())) {
+                    if (fluid == VEFluids.CRUDE_OIL_REG.get()) {
                         builder.append(" C |");
-                    } else if (fluid.isSame(WATER.getFlowing())) {
+                    } else if (fluid == WATER) {
                         builder.append(" W |");
-                    } else if (fluid.isSame(LAVA.getFlowing())) {
+                    } else if (fluid == LAVA) {
                         builder.append(" L |");
-                    } else if (fluid.isSame(VEFluids.LIGHT_FUEL_REG.get().getFlowing())) {
+                    } else if (fluid == VEFluids.LIGHT_FUEL_REG.get()) {
                         builder.append(" F |");
                     } else {
                         builder.append(" ? |");

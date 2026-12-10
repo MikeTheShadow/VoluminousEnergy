@@ -69,7 +69,7 @@ Each shell position that receives ore SHALL choose the ore from the block being 
 ores do: the stone-variant ore for blocks in `minecraft:stone_ore_replaceables` (stone, granite,
 diorite, andesite), the deepslate-variant ore for blocks in `minecraft:deepslate_ore_replaceables`
 (deepslate), and, for blocks in `minecraft:height_specific_ore_replaceables` (tuff), the
-stone-variant ore at y 0 and above and the deepslate-variant ore below y 0. For Eighzo deposits, end
+stone-variant ore at y 4 and above and the deepslate-variant ore below y 4. For Eighzo deposits, end
 stone SHALL become Eighzo Ore. A shell position holding any other block (dirt, gravel, calcite,
 sandstone, clay, and so on) SHALL keep that block. The choice SHALL be data-driven in the deposit's
 feature JSON, as an ordered list of rule tests and ore states, so a datapack can change it.
@@ -88,6 +88,11 @@ feature JSON, as an ordered list of rule tests and ore states, so a datapack can
 
 - **WHEN** a Copper deposit's shell passes through tuff at y 20
 - **THEN** those shell positions become Copper Ore
+
+#### Scenario: Tuff below the boundary
+
+- **WHEN** a Copper deposit's shell passes through tuff at y 3
+- **THEN** those shell positions become Deepslate Copper Ore
 
 #### Scenario: Deposit through a dirt pocket
 

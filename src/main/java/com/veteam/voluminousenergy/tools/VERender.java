@@ -2,7 +2,7 @@ package com.veteam.voluminousenergy.tools;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.block.FluidModel;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
@@ -56,7 +56,7 @@ public class VERender {
         FluidModel fluidModel = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(stack.getFluid().defaultFluidState());
         int tintColor = fluidModel.tintSource() != null ? fluidModel.tintSource().color(Blocks.AIR.defaultBlockState()) : 0xFFFFFFFF;
 
-        if (!Config.USE_BIOME_WATER_COLOUR.get() || (stack.getFluid() != Fluids.WATER && stack.getFluid() != Fluids.FLOWING_WATER)) {
+        if (!Config.USE_BIOME_WATER_COLOUR.get() || stack.getFluid() != Fluids.WATER) {
             color = tintColor;
         } else {
             int waterColor = level.getBiome(tilePos).value().getWaterColor();
@@ -72,7 +72,7 @@ public class VERender {
                 int drawX = (int) (x + i);
                 int drawY = posY + j;
 
-                guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, icon, drawX, drawY, drawWidth, drawHeight, color);
+                guiGraphics.blitSprite(GuiPipeline.TEXTURED, icon, drawX, drawY, drawWidth, drawHeight, color);
             }
         }
     }

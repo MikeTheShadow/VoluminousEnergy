@@ -5,13 +5,13 @@ import com.veteam.voluminousenergy.datagen.MaterialConstants;
 import com.veteam.voluminousenergy.datagen.VETagDataGenerator;
 import com.veteam.voluminousenergy.util.VERegistryHelper;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 public class DeepslateCinnabarOre extends VEOreBlock {
     public DeepslateCinnabarOre() {
         super(BlockBehaviour.Properties.of().setId(VERegistryHelper.currentBlockId())
-                .sound(SoundType.STONE)
+                .sound(BlockSoundSets.STONE)
                 .strength(1.5f)
                 .requiresCorrectToolForDrops()
         );

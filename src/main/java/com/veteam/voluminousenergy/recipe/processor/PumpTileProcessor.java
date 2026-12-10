@@ -49,7 +49,7 @@ public class PumpTileProcessor implements AbstractRecipeProcessor {
         VERelationalTank fluidTank = tile.getRelationalTank(0);
         FluidStack currentTankFluid = fluidTank.getTank().getFluid();
         boolean tankCanAccept = fluidTank.getTank().getFluidAmount() + 1000 <= DEFAULT_TANK_CAPACITY
-                && (currentTankFluid.isEmpty() || pumpingFluid.isSame(currentTankFluid.getFluid()));
+                && (currentTankFluid.isEmpty() || pumpingFluid == currentTankFluid.getFluid());
 
         if (tankCanAccept) {
             tile.setLit(true);
@@ -131,7 +131,7 @@ public class PumpTileProcessor implements AbstractRecipeProcessor {
         }
         BlockState state = level.getBlockState(checkPos);
         FluidState fluidState = state.getFluidState();
-        if (!(state.getBlock() instanceof LiquidBlock) || !fluidState.isSource() || !pumpingFluid.isSame(fluidState.getType())) {
+        if (!(state.getBlock() instanceof LiquidBlock) || !fluidState.isSource() || !fluidState.is(pumpingFluid)) {
             return false;
         }
         addFluidToTank(tile, pumpingFluid);

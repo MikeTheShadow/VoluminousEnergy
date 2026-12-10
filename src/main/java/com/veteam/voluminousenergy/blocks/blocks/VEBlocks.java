@@ -26,7 +26,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.fml.common.Mod;
@@ -322,7 +322,7 @@ public class VEBlocks {
 
     public static Supplier<Block> DIMENSIONAL_LASER_PYLON = registerWithBlockItemSupport("laser_pylon", () -> new FaceableBlock(
                     BlockBehaviour.Properties.of().setId(VERegistryHelper.currentBlockId())
-                            .sound(SoundType.METAL)
+                            .sound(BlockSoundSets.METAL)
                             .strength(2.0f)
                             .lightLevel(l -> 0)
                             .requiresCorrectToolForDrops()

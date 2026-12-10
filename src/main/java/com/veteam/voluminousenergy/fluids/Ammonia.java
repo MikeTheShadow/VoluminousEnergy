@@ -10,33 +10,25 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.neoforged.neoforge.common.SoundActions;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
 public class Ammonia {
     public static final Identifier AMMONIA_STILL_TEXTURE = Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "block/fluids/ammonia_still");
     public static final Identifier AMMONIA_FLOWING_TEXTURE = Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "block/fluids/ammonia_flowing");
 
-    public static Block.Properties stdProp = Block.Properties.of().setId(VERegistryHelper.currentBlockId()).noCollision().strength(100.0F).noLootTable().replaceable().pushReaction(PushReaction.POPPED).liquid().sound(SoundType.EMPTY);
+    public static Block.Properties stdProp = Block.Properties.of().setId(VERegistryHelper.currentBlockId()).noCollision().strength(100.0F).noLootTable().replaceable().pushReaction(PushReaction.POPPED).liquid().noSound();
 
     public static FlowingFluid AMMONIA;
-    public static FlowingFluid FLOWING_AMMONIA;
     public static VEFlowingFluidBlock AMMONIA_BLOCK;
     public static Item AMMONIA_BUCKET;
 
     public static FlowingFluid AmmoniaFluid() {
-        AMMONIA = new VEFlowingGasFluid.Source(Ammonia.PROPERTIES, 4);
+        AMMONIA = new VEFlowingGasFluid(Ammonia.PROPERTIES, () -> AMMONIA_BLOCK, Ammonia.TRAITS, 4);
         return AMMONIA;
-    }
-
-    public static FlowingFluid FlowingAmmoniaFluid() {
-        FLOWING_AMMONIA = new VEFlowingGasFluid.Flowing(Ammonia.PROPERTIES, 4);
-        return FLOWING_AMMONIA;
     }
 
     public static VEFlowingFluidBlock FlowingAmmoniaBlock() {
@@ -49,30 +41,17 @@ public class Ammonia {
         return AMMONIA_BUCKET;
     }
 
-    public static final VEFluidType AMMONIA_FLUID_TYPE = new VEFluidType(FluidType.Properties.create()
+    public static final VEFluidTraits TRAITS = new VEFluidTraits(VEFluidPhysics.GAS, -1, 0x00AFD6, AMMONIA_STILL_TEXTURE, AMMONIA_FLOWING_TEXTURE);
+
+    public static final Fluid.Properties PROPERTIES = VEFlowingFluid.properties("ammonia")
             .adjacentPathType(PathType.WATER)
-            .canConvertToSource(false)
             .canDrown(true)
             .canExtinguish(false)
             .canHydrate(false)
             .canPushEntity(false)
-            .canConvertToSource(false)
-            .canSwim(false)
-            .lightLevel(0)
-            .density(-1)
-            .temperature(300)
-            .viscosity(10)
-            .motionScale(0)
-            .fallDistanceModifier(1.0F)
+            .lightEmission(0)
+            .fallDistanceMultiplier(1.0F)
             .rarity(Rarity.COMMON)
             .supportsBoating(false)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY),
-            VEFluidPhysics.GAS,
-            0x00AFD6,
-            AMMONIA_STILL_TEXTURE,
-            AMMONIA_FLOWING_TEXTURE
-    );
-
-    public static final BaseFlowingFluid.Properties PROPERTIES = new BaseFlowingFluid.Properties(() -> AMMONIA_FLUID_TYPE, () -> AMMONIA, () -> FLOWING_AMMONIA)
-            .block(() -> AMMONIA_BLOCK).bucket(() -> AMMONIA_BUCKET);
+            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY);
 }

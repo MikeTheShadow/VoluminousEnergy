@@ -165,7 +165,7 @@ public record VEFluidReservoirFeature(FluidState fluidState, Kind kind, boolean 
         if (existing.isSolid() && existingFluid.isEmpty()) {
             return false;
         }
-        if (existingFluid.getType().isSame(fluidState.getType()) || existing.is(BlockTags.FEATURES_CANNOT_REPLACE)) {
+        if (existingFluid.is(fluidState.getType()) || existing.is(BlockTags.FEATURES_CANNOT_REPLACE)) {
             return false;
         }
         return filled.isInChunk(pos) || !willBeFilled(level, cells, pos, existing);

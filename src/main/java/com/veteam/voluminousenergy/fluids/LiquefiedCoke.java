@@ -11,11 +11,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.neoforged.neoforge.common.SoundActions;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
 public class LiquefiedCoke {
     public static final Identifier LIQUEFIED_COKE_STILL_TEXTURE = Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "block/fluids/liquefied_coke_still");
@@ -24,18 +23,12 @@ public class LiquefiedCoke {
     public static Block.Properties stdProp = Block.Properties.of().setId(VERegistryHelper.currentBlockId()).noCollision().strength(100.0F).noLootTable().replaceable().pushReaction(PushReaction.POPPED).liquid();
 
     public static FlowingFluid LIQUEFIED_COKE;
-    public static FlowingFluid FLOWING_LIQUEFIED_COKE;
     public static VEFlowingFluidBlock LIQUEFIED_COKE_BLOCK;
     public static Item LIQUEFIED_COKE_BUCKET;
 
     public static FlowingFluid LiquefiedCokeFluid() {
-        LIQUEFIED_COKE = new BaseFlowingFluid.Source(LiquefiedCoke.properties);
+        LIQUEFIED_COKE = new VEFlowingFluid(LiquefiedCoke.properties, () -> LIQUEFIED_COKE_BLOCK, LiquefiedCoke.traits);
         return LIQUEFIED_COKE;
-    }
-
-    public static FlowingFluid FlowingLiquefiedCokeFluid() {
-        FLOWING_LIQUEFIED_COKE = new BaseFlowingFluid.Flowing(LiquefiedCoke.properties);
-        return FLOWING_LIQUEFIED_COKE;
     }
 
     public static VEFlowingFluidBlock FlowingLiquefiedCokeBlock() {
@@ -49,31 +42,18 @@ public class LiquefiedCoke {
     }
 
 
-    public static final VEFluidType LIQUEFIED_COKE_FLUID_TYPE = new VEFluidType(FluidType.Properties.create()
+    public static final VEFluidTraits traits = new VEFluidTraits(VEFluidPhysics.STICKY, 1250, 0x313131, LIQUEFIED_COKE_STILL_TEXTURE, LIQUEFIED_COKE_FLOWING_TEXTURE);
+
+    public static final Fluid.Properties properties = VEFlowingFluid.properties("liquefied_coke")
             .adjacentPathType(PathType.WATER)
-            .canConvertToSource(false)
             .canDrown(true)
             .canExtinguish(false)
             .canHydrate(false)
             .canPushEntity(false)
-            .canConvertToSource(false)
-            .canSwim(false)
-            .lightLevel(0)
-            .density(1250)
-            .temperature(300)
-            .viscosity(1000000)
-            .motionScale(0)
-            .fallDistanceModifier(0)
+            .lightEmission(0)
+            .fallDistanceMultiplier(0)
             .rarity(Rarity.COMMON)
             .supportsBoating(false)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY),
-            VEFluidPhysics.STICKY,
-            0x313131,
-            LIQUEFIED_COKE_STILL_TEXTURE,
-            LIQUEFIED_COKE_FLOWING_TEXTURE
-    );
-
-    public static final BaseFlowingFluid.Properties properties = new BaseFlowingFluid.Properties(() -> LIQUEFIED_COKE_FLUID_TYPE, () -> LIQUEFIED_COKE, () -> FLOWING_LIQUEFIED_COKE)
-            .block(() -> LIQUEFIED_COKE_BLOCK).bucket(() -> LIQUEFIED_COKE_BUCKET);
+            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY);
 }
 

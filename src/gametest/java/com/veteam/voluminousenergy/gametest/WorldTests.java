@@ -109,7 +109,7 @@ public class WorldTests {
         helper.succeedWhen(() -> {
             int highest = 0;
             for (BlockPos pos : BlockPos.betweenClosed(new BlockPos(1, 1, 1), new BlockPos(7, 7, 7))) {
-                if (helper.getBlockState(pos).getFluidState().getType().isSame(VEFluids.NATURAL_GAS_REG.get())) {
+                if (helper.getBlockState(pos).getFluidState().is(VEFluids.NATURAL_GAS_REG.get())) {
                     highest = Math.max(highest, pos.getY());
                 }
             }
@@ -130,7 +130,7 @@ public class WorldTests {
         helper.setBlock(washableGas, VEFluids.FLOWING_NATURAL_GAS_BLOCK_REG.get());
         helper.setBlock(solidGas, VEFluids.FLOWING_NATURAL_GAS_BLOCK_REG.get());
         helper.succeedWhen(() -> {
-            helper.assertTrue(helper.getBlockState(washableGas.above()).getFluidState().getType().isSame(VEFluids.NATURAL_GAS_REG.get()), "gas did not wash away the sapling");
+            helper.assertTrue(helper.getBlockState(washableGas.above()).getFluidState().is(VEFluids.NATURAL_GAS_REG.get()), "gas did not wash away the sapling");
             helper.assertBlockPresent(Blocks.STONE, solidGas.above());
             GameTestLog.note("world_gas_washes_away", "");
         });
@@ -295,8 +295,8 @@ public class WorldTests {
     }
 
     /**
-     * Each overworld deposit turns stone-type rock and tuff at y 0 or above into its stone ore,
-     * deepslate and tuff below y 0 into its deepslate ore, and leaves dirt alone; the Eighzo deposit
+     * Each overworld deposit turns stone-type rock and tuff at y 4 or above into its stone ore,
+     * deepslate and tuff below y 4 into its deepslate ore, and leaves dirt alone; the Eighzo deposit
      * turns end stone into Eighzo Ore.
      */
     private static void oreDepositShellVariants(GameTestHelper helper) {

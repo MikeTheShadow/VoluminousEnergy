@@ -4,13 +4,13 @@ import com.veteam.voluminousenergy.blocks.blocks.ores.SaltpeterOre;
 import com.veteam.voluminousenergy.datagen.VETagDataGenerator;
 import com.veteam.voluminousenergy.util.VERegistryHelper;
 import net.minecraft.util.ColorRGBA;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 
 public class RedSaltpeterOre extends SaltpeterOre {
     public RedSaltpeterOre() {
         super(new ColorRGBA(-8356741),
                 Properties.of().setId(VERegistryHelper.currentBlockId())
-                        .sound(SoundType.SAND)
+                        .sound(BlockSoundSets.SAND)
                         .strength(0.6f)
                         .requiresCorrectToolForDrops()
         );

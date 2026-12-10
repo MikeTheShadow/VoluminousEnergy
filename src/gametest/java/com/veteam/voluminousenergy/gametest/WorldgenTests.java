@@ -19,7 +19,6 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.QuartPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -219,14 +218,14 @@ public class WorldgenTests {
 
     /**
      * Each overworld deposit turns stone-type rock into its stone ore, deepslate into its deepslate
-     * ore, and tuff into stone ore at or above Y = 0 and deepslate ore below Y = 0 while leaving
+     * ore, and tuff into stone ore at or above Y = 4 and deepslate ore below Y = 4 while leaving
      * dirt alone, and the Eighzo deposit turns end stone into Eighzo Ore.
      */
     private static void oreDepositShellVariants(GameTestHelper helper) {
         RandomSource random = helper.getLevel().getRandom();
         BlockPos stonePos = new BlockPos(0, 20, 0);
-        BlockPos boundaryStonePos = new BlockPos(0, 0, 0);
-        BlockPos boundaryDeepslatePos = new BlockPos(0, -1, 0);
+        BlockPos boundaryStonePos = new BlockPos(0, 4, 0);
+        BlockPos boundaryDeepslatePos = new BlockPos(0, 3, 0);
         BlockPos deepslatePos = new BlockPos(0, -10, 0);
         for (OverworldDeposit deposit : overworldDeposits()) {
             List<BlockReplacement> targets = feature(helper.getLevel(), deposit.name(), VEOreDepositFeature.class).perimeterTargets();
@@ -356,7 +355,7 @@ public class WorldgenTests {
             return true;
         }
         FluidState fluid = state.getFluidState();
-        return !fluid.isEmpty() && !fluid.getType().isSame(sealed);
+        return !fluid.isEmpty() && !fluid.is(sealed);
     }
 
     /**
@@ -377,7 +376,7 @@ public class WorldgenTests {
     }
 
     private static boolean inStructure(ServerLevel level, BlockPos pos) {
-        return level.structureManager().getStructureWithPieceAt(pos, structure -> true).isValid();
+        return level.structureManager().getStructureWithPieceAt(pos, structure -> true) != null;
     }
 
     /**
@@ -459,9 +458,9 @@ public class WorldgenTests {
                 highestY = Math.max(highestY, pos.getY());
                 farthest = Math.max(farthest, Math.hypot(pos.getX() - startX, pos.getZ() - startZ));
                 BlockState state = level.getBlockState(pos);
-                if (state.getFluidState().getType().isSame(fluid)) {
+                if (state.getFluidState().is(fluid)) {
                     ++filled;
-                } else if ((state.isAir() || state.getFluidState().getType().isSame(Fluids.WATER)) && !explained(level, pos, "unfilled")) {
+                } else if ((state.isAir() || state.getFluidState().is(Fluids.WATER)) && !explained(level, pos, "unfilled")) {
                     if (unexplainedUnfilled++ == 0) {
                         firstUnfilled = pos.toShortString() + " " + id(state);
                     }
@@ -470,7 +469,7 @@ public class WorldgenTests {
                                 + " start " + tunnel.start() + " " + surroundings(level, pos));
                     }
                 }
-                if (!state.getFluidState().getType().isSame(fluid)) {
+                if (!state.getFluidState().is(fluid)) {
                     continue;
                 }
                 for (Direction direction : Direction.values()) {
@@ -598,7 +597,7 @@ public class WorldgenTests {
                             for (int y = band[0]; y < band[1]; y++) {
                                 pos.set(x, y, z);
                                 FluidState here = level.getFluidState(pos);
-                                if (!here.getType().isSame(fluid) || !cells.fills(x, y, z)) {
+                                if (!here.is(fluid) || !cells.fills(x, y, z)) {
                                     continue;
                                 }
                                 ++filled;
@@ -632,7 +631,7 @@ public class WorldgenTests {
                             if (topFilledY == Integer.MIN_VALUE) {
                                 continue;
                             }
-                            if (level.getFluidState(pos.set(x, topFilledY + 1, z)).getType().isSame(fluid)) {
+                            if (level.getFluidState(pos.set(x, topFilledY + 1, z)).is(fluid)) {
                                 ++otherFluidAbove;
                                 continue;
                             }
@@ -695,7 +694,7 @@ public class WorldgenTests {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (Long2ObjectMap.Entry<BlockState> entry : survey.blocks.long2ObjectEntrySet()) {
             pos.set(entry.getLongKey());
-            if (!entry.getValue().getFluidState().getType().isSame(crudeOil)) {
+            if (!entry.getValue().getFluidState().is(crudeOil)) {
                 continue;
             }
             if (pos.getY() > 100) {
@@ -819,7 +818,7 @@ public class WorldgenTests {
                 fluids.merge(BuiltInRegistries.FLUID.getKey(fluid.getA()).toString(), 1, Integer::sum);
                 for (VERecipe recipe : VERecipe.getCachedRecipes(DimensionalLaserRecipe.RECIPE_TYPE)) {
                     FluidClimateSpawn spawn = ((DimensionalLaserRecipe) recipe).getFluidClimateSpawn();
-                    if (spawn.getFluid().isSame(fluid.getA()) && spawn.checkValidity(climate)) {
+                    if (spawn.getFluid() == fluid.getA() && spawn.checkValidity(climate)) {
                         if (fluid.getB() < spawn.getMinimumFluidAmount()) {
                             ++belowMinimum;
                         } else if (fluid.getB() > spawn.getMaximumFluidAmount()) {
@@ -856,7 +855,7 @@ public class WorldgenTests {
         ServerLevel level = helper.getLevel().getServer().overworld();
         int limit = radius() - TUNNEL_MARGIN;
         VEFluidCaveFeature oilCave = feature(level, "crude_oil_cave", VEFluidCaveFeature.class);
-        helper.assertTrue(oilCave.fluidState().getType().isSame(Fluids.LAVA), "the datapack did not set the oil cave fluid");
+        helper.assertTrue(oilCave.fluidState().is(Fluids.LAVA), "the datapack did not set the oil cave fluid");
         List<WorldgenReplay.Tunnel> lavaTunnels = new ArrayList<>();
         List<WorldgenReplay.Tunnel> ruledOut = new ArrayList<>();
         for (WorldgenReplay.Tunnel tunnel : WorldgenReplay.tunnels(level, oilCave, -limit, limit, true)) {
@@ -877,7 +876,7 @@ public class WorldgenTests {
                     continue;
                 }
                 ++ruledOutPositions;
-                if (level.getFluidState(BlockPos.of(packed)).getType().isSame(Fluids.LAVA)) {
+                if (level.getFluidState(BlockPos.of(packed)).is(Fluids.LAVA)) {
                     ++ruledOutLava;
                 }
             }
@@ -890,7 +889,7 @@ public class WorldgenTests {
         long gasInTunnels = 0;
         for (WorldgenReplay.Tunnel tunnel : WorldgenReplay.tunnels(level, gasCave, -limit, limit)) {
             for (long packed : tunnel.interior()) {
-                if (level.getFluidState(BlockPos.of(packed)).getType().isSame(VEFluids.NATURAL_GAS_REG.get())) {
+                if (level.getFluidState(BlockPos.of(packed)).is(VEFluids.NATURAL_GAS_REG.get())) {
                     ++gasInTunnels;
                 }
             }
@@ -899,11 +898,13 @@ public class WorldgenTests {
 
         Survey survey = Survey.of(level, radius());
         int oilLakeBlocks = 0;
+        // A reservoir's open top can lie at the bottom of a cut that reaches the sky, which is no surface lake
+        WorldgenReplay.Reservoirs reservoirs = new WorldgenReplay.Reservoirs(level, feature(level, "crude_oil_reservoir", VEFluidReservoirFeature.class));
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (Long2ObjectMap.Entry<BlockState> entry : survey.blocks.long2ObjectEntrySet()) {
             pos.set(entry.getLongKey());
-            if (entry.getValue().getFluidState().getType().isSame(VEFluids.CRUDE_OIL_REG.get()) && pos.getY() <= 100
-                    && level.canSeeSky(pos.above()) && hasBituminousNear(survey, pos)) {
+            if (entry.getValue().getFluidState().is(VEFluids.CRUDE_OIL_REG.get()) && pos.getY() <= 100
+                    && level.canSeeSky(pos.above()) && hasBituminousNear(survey, pos) && !reservoirs.fills(pos.getX(), pos.getY(), pos.getZ())) {
                 ++oilLakeBlocks;
             }
         }
@@ -927,7 +928,7 @@ public class WorldgenTests {
         int limit = radius() - TUNNEL_MARGIN;
         Map<String, Integer> counts = new TreeMap<>();
         for (WorldgenReplay.Tunnel tunnel : WorldgenReplay.tunnels(level, feature(level, "crude_oil_cave", VEFluidCaveFeature.class), -limit, limit)) {
-            level.getNoiseBiome(QuartPos.fromBlock(tunnel.start().getMinBlockX()), 0, QuartPos.fromBlock(tunnel.start().getMinBlockZ()))
+            level.getBiome(tunnel.start().getMinBlockX(), 0, tunnel.start().getMinBlockZ())
                     .unwrapKey().ifPresent(key -> counts.merge(key.identifier().getPath(), 1, Integer::sum));
         }
         counts.forEach((biome, count) -> GameTestLog.value("wg_tunnel_biomes", biome, count));

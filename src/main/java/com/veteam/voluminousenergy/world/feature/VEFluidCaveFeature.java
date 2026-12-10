@@ -20,13 +20,13 @@ import net.minecraft.util.valueproviders.FloatProviders;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
+import net.minecraft.world.level.levelgen.VerticalAnchor;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.levelgen.feature.BlockReplacement;
 import net.minecraft.world.level.levelgen.feature.Feature;
@@ -86,8 +86,8 @@ public record VEFluidCaveFeature(float probability, HeightProvider y, FloatProvi
     @Override
     public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
         ChunkPos chunkPos = ChunkPos.containing(origin);
-        WorldGenerationContext context = new WorldGenerationContext(generator, level);
-        BiomeResolver biomeResolver = generator.getBiomeSource().createUncachedResolver(level.getLevel().getChunkSource().randomState());
+        VerticalAnchor.Context context = VerticalAnchor.Context.from(generator, level);
+        NoiseBiomeResolver biomeResolver = generator.getBiomeSource().createUncachedResolver(level.getLevel().getChunkSource().randomState());
         WorldgenRandom sourceRandom = new WorldgenRandom(new LegacyRandomSource(0L));
         boolean placed = false;
 
@@ -113,11 +113,11 @@ public record VEFluidCaveFeature(float probability, HeightProvider y, FloatProvi
     /**
      * The biome vanilla reads to choose a chunk's carvers.
      */
-    private static Holder<Biome> sourceBiome(BiomeResolver biomeResolver, ChunkPos sourceChunk) {
+    private static Holder<Biome> sourceBiome(NoiseBiomeResolver biomeResolver, ChunkPos sourceChunk) {
         return biomeResolver.getNoiseBiome(QuartPos.fromBlock(sourceChunk.getMinBlockX()), 0, QuartPos.fromBlock(sourceChunk.getMinBlockZ()));
     }
 
-    private List<Ellipsoid> traceOutline(WorldGenerationContext context, RandomSource random, ChunkPos startChunk) {
+    private List<Ellipsoid> traceOutline(VerticalAnchor.Context context, RandomSource random, ChunkPos startChunk) {
         List<Ellipsoid> outline = new ArrayList<>();
         int maxTunnelLength = SectionPos.sectionToBlockCoord(TUNNEL_RANGE * 2 - 1);
         double startX = startChunk.getBlockX(random.nextInt(16));
@@ -304,11 +304,11 @@ public record VEFluidCaveFeature(float probability, HeightProvider y, FloatProvi
         }
 
         @Nullable
-        static OutlineGrid of(List<Ellipsoid> outline, ChunkPos chunkPos, WorldGenerationContext context) {
+        static OutlineGrid of(List<Ellipsoid> outline, ChunkPos chunkPos, VerticalAnchor.Context context) {
             int originX = chunkPos.getMinBlockX() - 1;
             int originZ = chunkPos.getMinBlockZ() - 1;
-            int lowestY = context.getMinGenY() + 2;
-            int highestY = context.getMinGenY() + context.getGenDepth() - 8;
+            int lowestY = context.minY() + 2;
+            int highestY = context.minY() + context.height() - 8;
 
             List<Ellipsoid> nearby = new ArrayList<>();
             int minY = Integer.MAX_VALUE;

@@ -5,12 +5,12 @@ import com.veteam.voluminousenergy.datagen.MaterialConstants;
 import com.veteam.voluminousenergy.datagen.VETagDataGenerator;
 import com.veteam.voluminousenergy.util.VERegistryHelper;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 
 public class RawEighzoBlock extends VEBlock {
     public RawEighzoBlock() {
         super(Block.Properties.of().setId(VERegistryHelper.currentBlockId())
-                .sound(SoundType.METAL)
+                .sound(BlockSoundSets.METAL)
                 .strength(30F, 1200F)
                 .requiresCorrectToolForDrops()
         );

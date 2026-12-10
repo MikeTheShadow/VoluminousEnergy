@@ -2,6 +2,7 @@ package com.veteam.voluminousenergy;
 
 import com.veteam.voluminousenergy.achievements.triggers.VECriteriaTriggers;
 import com.veteam.voluminousenergy.blocks.blocks.VEBlocks;
+import com.veteam.voluminousenergy.client.VEClientRegistry;
 import com.veteam.voluminousenergy.datagen.VEGlobalLootModifierData;
 import com.veteam.voluminousenergy.datagen.VETagDataGenerator;
 import com.veteam.voluminousenergy.fluids.VEFluids;
@@ -18,6 +19,7 @@ import com.veteam.voluminousenergy.util.VEAttachments;
 import com.veteam.voluminousenergy.util.VEDataComponents;
 import com.veteam.voluminousenergy.world.feature.VEFeatures;
 import com.veteam.voluminousenergy.world.modifiers.VEModifiers;
+import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
@@ -31,8 +33,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.loading.FMLPaths;
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -63,7 +65,6 @@ public class VoluminousEnergy {
         // Register fluids and respective items/blocks (differed)
         VEFluids.VE_FLUIDS.register(modEventBus);
         VEFluids.VE_FLUID_BLOCKS.register(modEventBus);
-        VEFluids.VE_FLUID_TYPES.register(modEventBus);
 
         // Register Blocks, Tiles, and Containers
         VEBlocks.VE_BLOCKS_REGISTRY.register(modEventBus);
@@ -119,8 +120,9 @@ public class VoluminousEnergy {
     public static class ClientRegister {
 
         @SubscribeEvent
-        public static void RegisterMenuScreens(RegisterMenuScreensEvent event) {
-            VESetup.registerMenuScreens(event);
+        public static void registerClientObjects(RegisterEvent event) {
+            event.register(ClientRegistries.MENU_SCREEN, VEClientRegistry::registerMenuScreens);
+            event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, VEClientRegistry::registerBlockEntityRenderers);
         }
 
     }

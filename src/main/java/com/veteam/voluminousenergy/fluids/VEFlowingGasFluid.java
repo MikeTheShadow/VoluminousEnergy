@@ -5,30 +5,24 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
 import java.util.Map;
+import java.util.function.Supplier;
 
-public class VEFlowingGasFluid extends BaseFlowingFluid {
+public class VEFlowingGasFluid extends VEFlowingFluid {
     private final int flowWidth;
     // DANGER
-    public static final BooleanProperty FALLING = BlockStateProperties.FALLING;
-    public static final IntegerProperty LEVEL = BlockStateProperties.LEVEL_FLOWING;
     private static final ThreadLocal<Object2ByteLinkedOpenHashMap<BlockStatePairKey>> OCCLUSION_CACHE = ThreadLocal.withInitial(() -> {
         Object2ByteLinkedOpenHashMap<BlockStatePairKey> object2bytelinkedopenhashmap = new Object2ByteLinkedOpenHashMap<BlockStatePairKey>(200) {
             protected void rehash(int p_76102_) {
@@ -43,8 +37,8 @@ public class VEFlowingGasFluid extends BaseFlowingFluid {
     }
     //
 
-    protected VEFlowingGasFluid(Properties properties, int blocksToFlowOutWide) {
-        super(properties);
+    public VEFlowingGasFluid(Fluid.Properties properties, Supplier<? extends LiquidBlock> block, VEFluidTraits traits, int blocksToFlowOutWide) {
+        super(properties, block, traits);
         this.flowWidth = blocksToFlowOutWide;
     }
 
@@ -66,11 +60,6 @@ public class VEFlowingGasFluid extends BaseFlowingFluid {
         }
 
         this.spread(level, blockPos, level.getBlockState(blockPos), fluidState);
-    }
-
-    protected void createFluidStateDefinition(StateDefinition.Builder<Fluid, FluidState> stateDefinitionBuilder) {
-        super.createFluidStateDefinition(stateDefinitionBuilder);
-        stateDefinitionBuilder.add(LEVEL);
     }
 
     @Override
@@ -108,7 +97,7 @@ public class VEFlowingGasFluid extends BaseFlowingFluid {
         }
 
         Vec3 vec3 = new Vec3(d0, 0.0D, d1);
-        if (fluidState.getValue(FALLING)) {
+        if (fluidState.isFalling()) {
             for (Direction direction1 : Direction.Plane.HORIZONTAL) {
                 blockpos$mutableblockpos.setWithOffset(pos, direction1);
                 if (this.isSolidFace(getter, blockpos$mutableblockpos, direction1) || this.isSolidFace(getter, blockpos$mutableblockpos.above(), direction1)) {
@@ -122,7 +111,7 @@ public class VEFlowingGasFluid extends BaseFlowingFluid {
     }
 
     private boolean affectsFlow(FluidState fluidState) {
-        return fluidState.isEmpty() || fluidState.getType().isSame(this);
+        return fluidState.isEmpty() || fluidState.is(this);
     }
 
     protected void spread(ServerLevel level, BlockPos blockPos, BlockState state, FluidState fluidState) {
@@ -137,29 +126,6 @@ public class VEFlowingGasFluid extends BaseFlowingFluid {
                 if (!belowFluidState.isSource() && !belowFluidState.is(this)) {
                     boolean foundSource = false;
 
-                    FluidState fluidStateNorth = level.getFluidState(blockPos.north());
-                    FluidState fluidStateSouth = level.getFluidState(blockPos.south());
-                    FluidState fluidStateEast = level.getFluidState(blockPos.east());
-                    FluidState fluidStateWest = level.getFluidState(blockPos.west());
-
-                    /***
-                     *          This is for Immediate Neighbours.
-                     *          This seems to work for the main stem/pillar of the gas flowing upwards
-                     *          For some reason, the core of the pillar is considered a Source block I think
-                     *          based on the observed behaviour I saw in testing? Even though I would imagine
-                     *          a source block should be one that can be picked up with a bucket
-                     *          (technically, I believe that's considered a liquid block).
-                     ***/
-                    if (fluidStateNorth.is(this) && fluidStateNorth.isSource()) {
-                        return;
-                    } else if (fluidStateSouth.is(this) && fluidStateSouth.isSource()) {
-                        return;
-                    } else if (fluidStateEast.is(this) && fluidStateEast.isSource()) {
-                        return;
-                    } else if (fluidStateWest.is(this) && fluidStateWest.isSource()) {
-                        return;
-                    }
-
                     // Find directly North, South, East, West
                     for (Direction direction : Direction.Plane.HORIZONTAL) {
                         if (foundSource) break;
@@ -167,18 +133,12 @@ public class VEFlowingGasFluid extends BaseFlowingFluid {
                             BlockPos dirPos = blockPos.relative(direction, i);
                             dirPos = dirPos.below();
                             FluidState foundFluidState = level.getFluidState(dirPos);
-                            /*
-                            if (!foundFluidState.isEmpty() && foundFluidState.is(this)){
-                                foundSource = true;
-                                break;
-                            }*/
-
-                            if (!foundFluidState.isEmpty() && foundFluidState.is(this)) {
+                            if (foundFluidState.is(this) && !foundFluidState.isSource()) {
                                 foundSource = true;
                                 break;
 
                                 // Next else if will only fire at the very bottom of the gas pillar
-                            } else if (!(belowState.getBlock() instanceof BucketPickup) && !(belowState.getBlock() instanceof LiquidBlock) && !(belowState.isAir()) && !(belowState.getFluidState() == this.defaultFluidState())) {
+                            } else if (!(belowState.getBlock() instanceof BucketPickup) && !(belowState.getBlock() instanceof LiquidBlock) && !(belowState.isAir())) {
                                 // Plus shaped check
                                 BlockPos xPlusOne = blockPos.offset(1, 0, 0);
                                 BlockPos xMinusOne = blockPos.offset(-1, 0, 0);
@@ -190,11 +150,7 @@ public class VEFlowingGasFluid extends BaseFlowingFluid {
                                 FluidState fluidStateZP1 = level.getFluidState(zPlusOne);
                                 FluidState fluidStateZM1 = level.getFluidState(zMinusOne);
 
-                                if ((fluidStateXP1.getType().isSame(this.getSource()) || fluidStateXP1.getType().isSame(this.getFlowing()))
-                                        || (fluidStateXM1.getType().isSame(this.getSource()) || fluidStateXM1.getType().isSame(this.getFlowing()))
-                                        || (fluidStateZP1.getType().isSame(this.getSource()) || fluidStateZP1.getType().isSame(this.getFlowing()))
-                                        || (fluidStateZM1.getType().isSame(this.getSource()) || fluidStateZM1.getType().isSame(this.getFlowing()))
-                                ) {
+                                if (fluidStateXP1.is(this) || fluidStateXM1.is(this) || fluidStateZP1.is(this) || fluidStateZM1.is(this)) {
                                     foundSource = true;
                                     break;
                                 }
@@ -221,12 +177,12 @@ public class VEFlowingGasFluid extends BaseFlowingFluid {
             BlockState blockstate1 = level.getBlockState(blockpos);
             FluidState fluidstate = this.getNewLiquid(level, blockpos.below(), blockstate1);
             // Directions on the two lines below have been flipped
-            if (this.canSpreadTo(level, blockPos, blockstate, Direction.UP, blockpos, blockstate1, level.getFluidState(blockpos), fluidstate.getType())) {
+            if (this.canSpreadTo(level, blockPos, blockstate, Direction.UP, blockpos, blockstate1, level.getFluidState(blockpos), fluidstate)) {
                 this.spreadTo(level, blockpos, blockstate1, Direction.UP, fluidstate);
                 if (this.sourceNeighborCount(level, blockPos) >= 3 || this.isSource(fluidState)) {
                     this.spreadToSides(level, blockPos, fluidState, blockstate);
                 }
-            } else if (fluidState.isSource() || !this.isWaterHole(level, fluidstate.getType(), blockPos, blockstate, blockpos, blockstate1)) {
+            } else if (fluidState.isSource() || !this.isWaterHole(level, fluidstate, blockPos, blockstate, blockpos, blockstate1)) {
                 this.spreadToSides(level, blockPos, fluidState, blockstate);
             }
             // End of "Traditional" spread code
@@ -236,7 +192,7 @@ public class VEFlowingGasFluid extends BaseFlowingFluid {
 
     private void spreadToSides(ServerLevel level, BlockPos pos, FluidState fluidState, BlockState blockState) {
         int i = fluidState.getAmount() - this.getDropOff(level);
-        if (fluidState.getValue(FALLING)) {
+        if (fluidState.isFalling()) {
             i = 7;
         }
 
@@ -248,7 +204,7 @@ public class VEFlowingGasFluid extends BaseFlowingFluid {
                 FluidState fluidstate = entry.getValue();
                 BlockPos blockpos = pos.relative(direction);
                 BlockState blockstate = level.getBlockState(blockpos);
-                if (this.canSpreadTo(level, pos, blockState, direction, blockpos, blockstate, level.getFluidState(blockpos), fluidstate.getType())) {
+                if (this.canSpreadTo(level, pos, blockState, direction, blockpos, blockstate, level.getFluidState(blockpos), fluidstate)) {
                     this.spreadTo(level, blockpos, blockstate, direction, fluidstate);
                 }
             }
@@ -271,25 +227,25 @@ public class VEFlowingGasFluid extends BaseFlowingFluid {
     }
 
     private boolean isSourceBlockOfThisType(FluidState fluidState) {
-        return fluidState.getType().isSame(this) && fluidState.isSource();
+        return fluidState.is(this) && fluidState.isSource();
     }
 
     // FlowingFluid inlines this check into its own spread, which this class replaces.
-    private boolean canSpreadTo(BlockGetter level, BlockPos pos, BlockState state, Direction direction, BlockPos targetPos, BlockState targetState, FluidState targetFluidState, Fluid newFluidType) {
+    private boolean canSpreadTo(BlockGetter level, BlockPos pos, BlockState state, Direction direction, BlockPos targetPos, BlockState targetState, FluidState targetFluidState, FluidState newFluid) {
         if (!this.canPassThroughWall(direction, level, pos, state, targetPos, targetState)) {
             return false;
-        } else if (!targetFluidState.canBeReplacedWith(level, targetPos, newFluidType, direction)) {
+        } else if (!targetFluidState.canBeReplacedWith(level, targetPos, newFluid, direction)) {
             return false;
         } else {
-            return this.canHoldFluid(null, level, targetPos, targetState, newFluidType);
+            return this.canHoldFluid(null, level, targetPos, targetState, newFluid);
         }
     }
 
-    private boolean isWaterHole(BlockGetter getter, Fluid fluid, BlockPos pos0, BlockState blockState0, BlockPos pos1, BlockState blockState1) {
+    private boolean isWaterHole(BlockGetter getter, FluidState newFluid, BlockPos pos0, BlockState blockState0, BlockPos pos1, BlockState blockState1) {
         if (!this.canPassThroughWall(Direction.UP, getter, pos0, blockState0, pos1, blockState1)) {
             return false;
         } else {
-            return blockState1.getFluidState().getType().isSame(this) || this.canHoldFluid(null, getter, pos1, blockState1, fluid);
+            return blockState1.getFluidState().is(this) || this.canHoldFluid(null, getter, pos1, blockState1, newFluid);
         }
     }
 
@@ -327,9 +283,9 @@ public class VEFlowingGasFluid extends BaseFlowingFluid {
     }
 
 
-    private boolean canHoldFluid(Player player, BlockGetter getter, BlockPos pos, BlockState blockState, Fluid fluid) {
+    private boolean canHoldFluid(LivingEntity user, BlockGetter getter, BlockPos pos, BlockState blockState, FluidState newFluid) {
         if (blockState.getBlock() instanceof LiquidBlockContainer container) {
-            return container.canPlaceLiquid(player, getter, pos, blockState, fluid);
+            return container.canPlaceLiquid(user, getter, pos, blockState, newFluid);
         }
         return blockState.is(BlockTags.WASHED_AWAY_BY_FLUIDS);
     }
@@ -355,11 +311,6 @@ public class VEFlowingGasFluid extends BaseFlowingFluid {
     }
     //
 
-    @Override
-    public boolean isSource(FluidState fluidState) {
-        return false;
-    }
-
     /**
      * Reports every gas block as full for entities, breathing, and the camera. Gas is drawn hanging from
      * the ceiling while {@link #getOwnHeight} measures from the floor, and gas diffuses through its block
@@ -372,42 +323,6 @@ public class VEFlowingGasFluid extends BaseFlowingFluid {
 
     @Override
     public int getAmount(FluidState fluidState) {
-        return this.flowWidth;
-    }
-
-    public static class Flowing extends VEFlowingGasFluid {
-
-        protected Flowing(Properties properties, int blocksToFlowOutWide) {
-            super(properties, blocksToFlowOutWide);
-        }
-
-        @Override
-        public int getAmount(FluidState state) {
-            return state.getValue(LEVEL);
-        }
-
-        @Override
-        public boolean isSource(FluidState state) {
-            return false;
-        }
-    }
-
-    public static class Source extends VEFlowingGasFluid {
-        private final int flowWidth;
-
-        protected Source(Properties properties, int blocksToFlowOutWide) {
-            super(properties, blocksToFlowOutWide);
-            this.flowWidth = blocksToFlowOutWide;
-        }
-
-        @Override
-        public int getAmount(FluidState state) {
-            return this.flowWidth;
-        }
-
-        @Override
-        public boolean isSource(FluidState state) {
-            return true;
-        }
+        return fluidState.isSource() ? this.flowWidth : super.getAmount(fluidState);
     }
 }

@@ -8,46 +8,6 @@ liquids hold entities up.
 
 ## Requirements
 
-### Requirement: Fluid types report real density and viscosity
-Every Voluminous Energy fluid type SHALL report a density and viscosity derived from the real substance,
-in NeoForge's units where water is 1000 for both (density in kg/m³, viscosity in mPa·s × 1000). Gases
-SHALL report a density of 0 or less, NeoForge's convention for a fluid lighter than air, because every
-Voluminous Energy gas rises.
-
-| Fluid | Density | Viscosity |
-|---|---|---|
-| Hydrogen | -1 | 9 |
-| Natural Gas | -1 | 11 |
-| Ammonia | -1 | 10 |
-| Nitrogen | 0 | 18 |
-| Oxygen | 0 | 20 |
-| Compressed Air | 0 | 18 |
-| Light Fuels | 0 | 8 |
-| Gasoline | 740 | 600 |
-| Naphtha | 720 | 550 |
-| Treethanol | 789 | 1200 |
-| Dinitrogen Tetroxide | 1440 | 420 |
-| Diesel | 840 | 3000 |
-| Biofuel | 880 | 5000 |
-| Ammonium Nitrate Solution | 1230 | 2500 |
-| White Fuming Nitric Acid | 1510 | 760 |
-| Red Fuming Nitric Acid | 1550 | 1000 |
-| Sulfuric Acid | 1830 | 24600 |
-| Nitroglycerin | 1600 | 36000 |
-| Crude Oil | 900 | 5000000 |
-| Tree Sap | 1050 | 2000000 |
-| Liquefied Coal | 1200 | 1000000 |
-| Liquefied Coke | 1250 | 1000000 |
-| Mercury | 13534 | 1530 |
-
-#### Scenario: Another mod reads crude oil's viscosity
-- **WHEN** another mod queries the viscosity of the `voluminousenergy:crude_oil` fluid type
-- **THEN** it receives 5000000, a value well above water's 1000
-
-#### Scenario: Gases are lighter than air
-- **WHEN** another mod asks whether the `voluminousenergy:hydrogen` fluid type is lighter than air
-- **THEN** the answer is yes, and the same holds for every Voluminous Energy gas
-
 ### Requirement: Movement presets
 Every Voluminous Energy fluid SHALL move entities according to exactly one movement preset. The presets
 and their fluids SHALL be:
@@ -168,3 +128,44 @@ at the pool's rim by walking into the rim while holding jump, as they can out of
 #### Scenario: Climbing out of crude oil
 - **WHEN** a player standing in a 1-block-deep pool of Crude Oil walks into the full block at the pool's edge while holding jump
 - **THEN** the player climbs up onto that block
+
+### Requirement: Mod fluids have real densities
+Every Voluminous Energy liquid SHALL have a density derived from the real substance, in kg/m³ where
+water is 1000, and entities and dropped items SHALL sink or float according to it. Gaseous fluids
+SHALL have a density of 0 or less, which marks them as lighter than air and is not a measured value.
+
+| Fluid | Density | Fluid | Density |
+|---|---|---|---|
+| Hydrogen | -1 | Diesel | 840 |
+| Natural Gas | -1 | Biofuel | 880 |
+| Ammonia | -1 | Ammonium Nitrate Solution | 1230 |
+| Nitrogen | 0 | White Fuming Nitric Acid | 1510 |
+| Oxygen | 0 | Red Fuming Nitric Acid | 1550 |
+| Compressed Air | 0 | Sulfuric Acid | 1830 |
+| Light Fuels | 0 | Nitroglycerin | 1600 |
+| Gasoline | 740 | Crude Oil | 900 |
+| Naphtha | 720 | Tree Sap | 1050 |
+| Treethanol | 789 | Liquefied Coal | 1200 |
+| Dinitrogen Tetroxide | 1440 | Liquefied Coke | 1250 |
+| Mercury | 13534 | | |
+
+#### Scenario: Denser than water
+- **WHEN** a player stops all input while fully submerged in a deep pool of Liquefied Coke
+- **THEN** they are pushed toward the surface
+
+#### Scenario: Lighter than water
+- **WHEN** a player drops an item into a pool of Gasoline
+- **THEN** the item sinks
+
+### Requirement: Gaseous fluids are tagged lighter than air
+The fluid tag `c:lighter_than_air` SHALL contain Hydrogen, Natural Gas, Ammonia, Nitrogen, Oxygen,
+Compressed Air, and Light Fuels, and no other Voluminous Energy fluid. The tag SHALL be
+non-replacing.
+
+#### Scenario: Another mod asks whether hydrogen rises
+- **WHEN** another mod checks whether `voluminousenergy:hydrogen` is in `#c:lighter_than_air`
+- **THEN** it is
+
+#### Scenario: A liquid
+- **WHEN** another mod checks whether `voluminousenergy:crude_oil` is in `#c:lighter_than_air`
+- **THEN** it is not

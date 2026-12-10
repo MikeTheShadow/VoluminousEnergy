@@ -108,7 +108,7 @@ public class SawmillRecipe extends VERecipe {
             }
             Identifier fluidLocation = Identifier.parse(Config.SAWMILL_FLUID_LOCATION.get());
             Fluid outputFluid = BuiltInRegistries.FLUID.getValue(fluidLocation);
-            if (outputFluid.isSame(Fluids.EMPTY)) {
+            if (outputFluid == Fluids.EMPTY) {
                 return List.of();
             }
             return List.of(new FluidStack(outputFluid, amount));

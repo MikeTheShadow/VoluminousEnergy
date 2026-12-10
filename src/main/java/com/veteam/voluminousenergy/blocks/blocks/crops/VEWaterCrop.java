@@ -23,7 +23,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
-import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
@@ -152,7 +151,7 @@ public class VEWaterCrop extends VegetationBlock implements BonemealableBlock, S
     // Additionally, upper half needs to NOT return water or else a new water source block will be generated. Which we don't want.
     public FluidState getFluidState(BlockState state) {
         if (state.getValue(BlockStateProperties.WATERLOGGED))
-            return Fluids.WATER.getSource(false);
+            return Fluids.WATER.getSource();
         return super.getFluidState(state);
     }
 
@@ -160,9 +159,9 @@ public class VEWaterCrop extends VegetationBlock implements BonemealableBlock, S
      * Only the lower half holds water; the upper half stands in air.
      */
     @Override
-    public boolean canPlaceLiquid(@Nullable LivingEntity user, BlockGetter level, BlockPos pos, BlockState state, Fluid fluid) {
+    public boolean canPlaceLiquid(@Nullable LivingEntity user, BlockGetter level, BlockPos pos, BlockState state, FluidState fluidState) {
         return state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER
-                && SimpleWaterloggedBlock.super.canPlaceLiquid(user, level, pos, state, fluid);
+                && SimpleWaterloggedBlock.super.canPlaceLiquid(user, level, pos, state, fluidState);
     }
 
     @Override

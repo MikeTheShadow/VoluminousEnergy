@@ -9,10 +9,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
+import net.minecraft.world.level.levelgen.VerticalAnchor;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 
 import java.lang.reflect.Constructor;
@@ -52,10 +52,10 @@ public class WorldgenReplay {
      */
     public static List<Tunnel> tunnels(ServerLevel level, VEFluidCaveFeature cave, int minChunk, int maxChunk, boolean ignoreBiomes) {
         ChunkGenerator generator = level.getChunkSource().getGenerator();
-        WorldGenerationContext context = new WorldGenerationContext(generator, level);
-        BiomeResolver biomes = generator.getBiomeSource().createUncachedResolver(level.getChunkSource().randomState());
-        int lowestY = context.getMinGenY() + 2;
-        int highestY = context.getMinGenY() + context.getGenDepth() - 8;
+        VerticalAnchor.Context context = VerticalAnchor.Context.from(generator, level);
+        NoiseBiomeResolver biomes = generator.getBiomeSource().createUncachedResolver(level.getChunkSource().randomState());
+        int lowestY = context.minY() + 2;
+        int highestY = context.minY() + context.height() - 8;
         WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(0L));
         List<Tunnel> tunnels = new ArrayList<>();
         for (int chunkX = minChunk; chunkX <= maxChunk; chunkX++) {
@@ -79,9 +79,9 @@ public class WorldgenReplay {
         return tunnels;
     }
 
-    private static List<?> traceOutline(VEFluidCaveFeature cave, WorldGenerationContext context, RandomSource random, ChunkPos start) {
+    private static List<?> traceOutline(VEFluidCaveFeature cave, VerticalAnchor.Context context, RandomSource random, ChunkPos start) {
         try {
-            Method method = VEFluidCaveFeature.class.getDeclaredMethod("traceOutline", WorldGenerationContext.class, RandomSource.class, ChunkPos.class);
+            Method method = VEFluidCaveFeature.class.getDeclaredMethod("traceOutline", VerticalAnchor.Context.class, RandomSource.class, ChunkPos.class);
             method.setAccessible(true);
             return (List<?>) method.invoke(cave, context, random, start);
         } catch (ReflectiveOperationException e) {

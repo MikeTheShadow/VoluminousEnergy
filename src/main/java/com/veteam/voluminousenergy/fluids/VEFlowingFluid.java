@@ -1,10 +1,11 @@
 package com.veteam.voluminousenergy.fluids;
 
+import com.veteam.voluminousenergy.VoluminousEnergy;
 import com.veteam.voluminousenergy.util.VEAttachments;
-import com.veteam.voluminousenergy.util.extensions.VEFluidClientExtension;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -14,18 +15,22 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.PowderSnowBlock;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForgeMod;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.BaseFlowingFluid;
+
+import java.util.function.Supplier;
 
 
 /**
- * A fluid type whose entity and item movement comes from its {@link VEFluidPhysics} preset and its
- * density, replacing the water movement NeoForge applies to modded fluids by default.
+ * A fluid whose entity and item movement comes from its {@link VEFluidPhysics} preset and its density,
+ * replacing the movement NeoForge applies to modded fluids by default.
  */
-public class VEFluidType extends FluidType {
+public class VEFlowingFluid extends BaseFlowingFluid {
     private static final double BODY_DENSITY = 1010.0D;
     private static final double FLUID_GRAVITY_SCALE = 0.375D;
     private static final double MAX_BUOYANT_ACCELERATION = 0.1D;
@@ -53,64 +58,38 @@ public class VEFluidType extends FluidType {
     private static final double LEVITATION_SPEED = 0.05D;
     private static final double LEVITATION_APPROACH = 0.2D;
 
-    private final Identifier STILL_TEXTURE;
-    private final Identifier FLOWING_TEXTURE;
-    private Identifier overlayTexture;
-    private int colourTint;
-    private final VEFluidPhysics physics;
-    private final int overlayColour;
+    private static final float EXPLOSION_RESISTANCE = 1.0F;
+    private static final float DRAG = 0.91F;
 
-    /**
-     * Default constructor.
-     *
-     * @param properties     the general properties of the fluid type
-     * @param physics        the movement and visibility preset of the fluid
-     * @param overlayColour  the RGB colour of the fog and screen tint with the camera inside the fluid
-     * @param stillTexture   is the still texture for the fluid
-     * @param flowingTexture is the flowing texture for the fluid
-     */
-    public VEFluidType(Properties properties, VEFluidPhysics physics, int overlayColour, Identifier stillTexture, Identifier flowingTexture) {
-        super(properties);
-        this.physics = physics;
-        this.overlayColour = overlayColour;
-        this.STILL_TEXTURE = stillTexture;
-        this.FLOWING_TEXTURE = flowingTexture;
+    private final VEFluidTraits traits;
+
+    public VEFlowingFluid(Fluid.Properties properties, Supplier<? extends LiquidBlock> block, VEFluidTraits traits) {
+        super(properties, block);
+        this.traits = traits;
     }
 
     /**
-     * Default constructor.
+     * The properties every fluid starts from: its bucket, and the defaults that differ from
+     * {@link Fluid.Properties}' own. Without them mobs could not path through the fluid, and flying mobs
+     * would keep their speed in it.
      *
-     * @param properties     the general properties of the fluid type
-     * @param physics        the movement and visibility preset of the fluid
-     * @param overlayColour  the RGB colour of the fog and screen tint with the camera inside the fluid
-     * @param stillTexture   is the still texture for the fluid
-     * @param flowingTexture is the flowing texture for the fluid
-     * @param overlayTexture is the overlay texture when an entity is in the fluid (I think)
+     * @param name the fluid's registry path, which its bucket is named after
      */
-    public VEFluidType(Properties properties, VEFluidPhysics physics, int overlayColour, Identifier stillTexture, Identifier flowingTexture, Identifier overlayTexture) {
-        this(properties, physics, overlayColour, stillTexture, flowingTexture);
-        this.overlayTexture = overlayTexture;
+    public static Fluid.Properties properties(String name) {
+        return Fluid.Properties.of()
+                .bucketItem(ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, name + "_bucket")))
+                .explosionResistance(EXPLOSION_RESISTANCE)
+                .drag(DRAG)
+                .pathfindable();
     }
 
-    public void setColourTint(int colourTint) {
-        this.colourTint = colourTint;
-    }
-
-    public VEFluidPhysics getPhysics() {
-        return physics;
-    }
-
-    public int getOverlayColour() {
-        return overlayColour;
-    }
-
-    public VEFluidClientExtension getFluidClientExtension() {
-        return new VEFluidClientExtension(STILL_TEXTURE, FLOWING_TEXTURE, overlayTexture, colourTint, physics, overlayColour);
+    public VEFluidTraits getTraits() {
+        return traits;
     }
 
     @Override
     public boolean move(LivingEntity entity, Vec3 movementVector, double gravity) {
-        if (physics.isGas()) {
+        if (traits.physics().isGas()) {
             moveInGas(entity.level().getFluidState(entity.blockPosition()), entity, movementVector, gravity);
         } else {
             moveInLiquid(entity, movementVector, gravity);
@@ -121,12 +100,12 @@ public class VEFluidType extends FluidType {
     @Override
     public void setItemMovement(ItemEntity entity) {
         Vec3 motion = entity.getDeltaMovement();
-        if (physics.isGas()) {
+        if (traits.physics().isGas()) {
             entity.setDeltaMovement(motion.add(0.0D, -entity.getGravity(), 0.0D));
             return;
         }
-        double horizontal = physics.horizontalRetention();
-        double vertical = motion.y * physics.verticalRetention() + buoyantAcceleration(entity, entity.getGravity());
+        double horizontal = traits.physics().horizontalRetention();
+        double vertical = motion.y * traits.physics().verticalRetention() + buoyantAcceleration(entity, entity.getGravity());
         entity.setDeltaMovement(motion.x * horizontal, vertical, motion.z * horizontal);
     }
 
@@ -137,9 +116,9 @@ public class VEFluidType extends FluidType {
 
     private void moveInLiquid(LivingEntity entity, Vec3 movementVector, double gravity) {
         double startY = entity.getY();
-        float horizontalRetention = physics.horizontalRetention();
-        float acceleration = (float) WATER_ACCELERATION * physics.acceleration();
-        if (physics.usesSwimAids()) {
+        float horizontalRetention = traits.physics().horizontalRetention();
+        float acceleration = (float) WATER_ACCELERATION * traits.physics().acceleration();
+        if (traits.physics().usesSwimAids()) {
             if (entity.isSprinting()) {
                 horizontalRetention = SPRINTING_RETENTION;
             }
@@ -163,7 +142,7 @@ public class VEFluidType extends FluidType {
         if (entity.horizontalCollision && entity.onClimbable()) {
             motion = new Vec3(motion.x, CLIMBING_SPEED, motion.z);
         }
-        double vertical = motion.y * physics.verticalRetention() + buoyantAcceleration(entity, gravity);
+        double vertical = motion.y * traits.physics().verticalRetention() + buoyantAcceleration(entity, gravity);
         motion = new Vec3(motion.x * horizontalRetention, vertical, motion.z * horizontalRetention);
         entity.setDeltaMovement(motion);
         if (entity.horizontalCollision && entity.isFree(motion.x, motion.y + STEP_UP_HEIGHT - entity.getY() + startY, motion.z)) {
@@ -182,7 +161,7 @@ public class VEFluidType extends FluidType {
 
         BlockPos belowPos = entity.getBlockPosBelowThatAffectsMyMovement();
         float friction = level.getBlockState(belowPos).getFriction(level, belowPos, entity);
-        float drag = (entity.onGround() ? friction * AIR_DRAG : AIR_DRAG) * physics.horizontalRetention();
+        float drag = (entity.onGround() ? friction * AIR_DRAG : AIR_DRAG) * traits.physics().horizontalRetention();
         Vec3 motion = relativeAirMovement(entity, movementVector, friction);
 
         double vertical = motion.y;
@@ -241,7 +220,7 @@ public class VEFluidType extends FluidType {
         if (vertical < 0.0D && !entity.getInBlockState().isScaffolding(entity) && entity.isSuppressingSlidingDownLadder() && entity instanceof Player) {
             vertical = 0.0D;
         }
-        return new Vec3(Mth.clamp(motion.x, -CLIMBABLE_MAX_SPEED, CLIMBABLE_MAX_SPEED), vertical, Mth.clamp(motion.z, -CLIMBABLE_MAX_SPEED, CLIMBABLE_MAX_SPEED));
+        return new Vec3(Math.clamp(motion.x, -CLIMBABLE_MAX_SPEED, CLIMBABLE_MAX_SPEED), vertical, Math.clamp(motion.z, -CLIMBABLE_MAX_SPEED, CLIMBABLE_MAX_SPEED));
     }
 
     private static void removeFluidJumpImpulse(LivingEntity entity, double gravity) {
@@ -265,14 +244,14 @@ public class VEFluidType extends FluidType {
      */
     private static boolean isRisingGas(FluidState state, Level level, BlockPos pos) {
         FluidState above = level.getFluidState(pos.above());
-        boolean feedsColumnAbove = !above.isSource() && above.getType().isSame(state.getType());
-        boolean fedFromBelow = !state.isSource() && level.getFluidState(pos.below()).getType().isSame(state.getType());
+        boolean feedsColumnAbove = !above.isSource() && above.is(state.getType());
+        boolean fedFromBelow = !state.isSource() && level.getFluidState(pos.below()).is(state.getType());
         return feedsColumnAbove || fedFromBelow;
     }
 
     private double buoyantAcceleration(Entity entity, double gravity) {
-        double submerged = Math.min(entity.getFluidTypeHeight(this) / Math.max(entity.getBbHeight(), 1.0E-3F), 1.0D);
-        double acceleration = gravity * FLUID_GRAVITY_SCALE * physics.buoyancyScale() * (getDensity() * submerged / BODY_DENSITY - 1.0D);
-        return Mth.clamp(acceleration, -MAX_BUOYANT_ACCELERATION, MAX_BUOYANT_ACCELERATION);
+        double submerged = Math.min(entity.getFluidHeight(this) / Math.max(entity.getBbHeight(), 1.0E-3F), 1.0D);
+        double acceleration = gravity * FLUID_GRAVITY_SCALE * traits.physics().buoyancyScale() * (traits.density() * submerged / BODY_DENSITY - 1.0D);
+        return Math.clamp(acceleration, -MAX_BUOYANT_ACCELERATION, MAX_BUOYANT_ACCELERATION);
     }
 }

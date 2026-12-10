@@ -1,7 +1,10 @@
-## Voluminous Energy (`26.3-dev`)
+## Voluminous Energy (`26.4-dev`)
 
-NeoForge mod for Minecraft 26.3, mod id `voluminousenergy`, Java 25 toolchain, official Mojang names (no Parchment: it stopped dev worlds loading on 26.1+ and stopped at 1.21.11).
-Resource ids are `Identifier`. JEI is compileOnly, gated by `VoluminousEnergy.JEI_LOADED`.
+NeoForge mod for Minecraft 26.4, mod id `voluminousenergy`, Java 25 toolchain, official Mojang names (no Parchment: it stopped dev worlds loading on 26.1+ and stopped at 1.21.11).
+Resource ids are `Identifier`.
+Fluids are single `VEFlowingFluid` registrations (`VEFlowingGasFluid` for gaseous fluids); there are no fluid types
+or `flowing_` ids, and `state.is(fluid)` matches source and flowing alike.
+Menu screens and block entity renderers register in `client/VEClientRegistry`.
 
 - Code, comment, and commit style: `AGENTS.md` at the repo root. It is authoritative; memories do not repeat it.
 - Agent changes go through OpenSpec (`openspec/`, workflow in AGENTS.md). Behaviour specs live in

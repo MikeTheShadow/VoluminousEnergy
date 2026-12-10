@@ -57,9 +57,9 @@ public class BlockTests {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
 
         helper.assertTrue(upperState.getFluidState().isEmpty(), "the upper half holds " + upperState.getFluidState());
-        helper.assertFalse(((LiquidBlockContainer) upperState.getBlock()).canPlaceLiquid(player, helper.getLevel(), absUpper, upperState, Fluids.WATER),
+        helper.assertFalse(((LiquidBlockContainer) upperState.getBlock()).canPlaceLiquid(player, helper.getLevel(), absUpper, upperState, Fluids.WATER.getSource()),
                 "the upper half accepted waterlogging");
-        helper.assertFalse(((LiquidBlockContainer) upperState.getBlock()).placeLiquid(helper.getLevel(), absUpper, upperState, Fluids.WATER.getSource(false)),
+        helper.assertFalse(((LiquidBlockContainer) upperState.getBlock()).placeLiquid(helper.getLevel(), absUpper, upperState, Fluids.WATER.getSource()),
                 "the upper half allowed direct placeLiquid");
         helper.assertTrue(helper.getBlockState(upper).getFluidState().isEmpty(),
                 "placeLiquid waterlogged the upper half");
@@ -98,8 +98,8 @@ public class BlockTests {
         AABB orbBox = new AABB(absOre).inflate(3.0D);
         BlockState saltpeterState = VEBlocks.SALTPETER_ORE.get().defaultBlockState();
         helper.setBlock(ORE, saltpeterState);
-        saltpeterState.spawnAfterBreak(helper.getLevel(), absOre, silkTouchShovel, true);
-        saltpeterState.spawnAfterBreak(helper.getLevel(), absOre, plainShovel, true);
+        saltpeterState.spawnAfterBreak(helper.getLevel(), absOre, silkTouchShovel, true, null);
+        saltpeterState.spawnAfterBreak(helper.getLevel(), absOre, plainShovel, true, null);
         List<ExperienceOrb> spawnedOrbs = helper.getLevel().getEntitiesOfClass(ExperienceOrb.class, orbBox);
         helper.assertTrue(spawnedOrbs.isEmpty(), "SaltpeterOre.spawnAfterBreak directly spawned " + spawnedOrbs.size() + " experience orb(s)");
 

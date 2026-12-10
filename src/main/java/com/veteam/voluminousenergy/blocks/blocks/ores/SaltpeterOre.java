@@ -10,7 +10,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.ColoredFallingBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
@@ -19,7 +19,7 @@ public class SaltpeterOre extends ColoredFallingBlock {
     public SaltpeterOre() {
         super(new ColorRGBA(14406560),
             Properties.of().setId(VERegistryHelper.currentBlockId())
-                .sound(SoundType.SAND)
+                .sound(BlockSoundSets.SAND)
                 .strength(0.6f)
                 .requiresCorrectToolForDrops()
         );

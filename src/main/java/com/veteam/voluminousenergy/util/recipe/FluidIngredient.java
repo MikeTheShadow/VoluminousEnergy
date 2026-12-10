@@ -96,7 +96,7 @@ public class FluidIngredient {
             return false;
         } else {
             for (FluidStack stack : this.getFluids()) {
-                if (stack.getFluid().isSame(fluid)) {
+                if (stack.getFluid() == fluid) {
                     return true;
                 }
             }

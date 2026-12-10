@@ -74,7 +74,7 @@ public class DepositTests {
             for (Pair<Fluid, Integer> fluid : WorldUtil.queryForFluids(helper.getLevel(), pos)) {
                 for (VERecipe recipe : VERecipe.getCachedRecipes(DimensionalLaserRecipe.RECIPE_TYPE)) {
                     FluidClimateSpawn spawn = ((DimensionalLaserRecipe) recipe).getFluidClimateSpawn();
-                    if (spawn.getFluid().isSame(fluid.getA()) && spawn.checkValidity(climate)) {
+                    if (spawn.getFluid() == fluid.getA() && spawn.checkValidity(climate)) {
                         helper.assertValueInBetween(spawn.getMinimumFluidAmount(), fluid.getB(), spawn.getMaximumFluidAmount(),
                                 fluid.getA() + " at " + pos.toShortString());
                         ++checked;
@@ -101,7 +101,7 @@ public class DepositTests {
             List<Pair<Fluid, Integer>> fluids = WorldUtil.queryForFluids(helper.getLevel(), pos);
             helper.assertValueEqual(fluids.size(), 1, "fluids at " + pos.toShortString());
             Fluid fluid = fluids.getFirst().getA();
-            helper.assertTrue(fluid.isSame(Fluids.WATER) || fluid.isSame(Fluids.LAVA), "fallback at " + pos.toShortString() + " is " + fluid);
+            helper.assertTrue(fluid == Fluids.WATER || fluid == Fluids.LAVA, "fallback at " + pos.toShortString() + " is " + fluid);
             ++fallbacks;
         }
         helper.assertTrue(fallbacks > 0, "no sampled position fell back to water or lava");
@@ -117,7 +117,7 @@ public class DepositTests {
         ChunkFluid loaded = ChunkFluid.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
         helper.assertValueEqual(loaded.getChunkPos(), saved.getChunkPos(), "chunk position");
         helper.assertValueEqual(loaded.getFluids().size(), 1, "fluid count");
-        helper.assertTrue(loaded.getFluids().getFirst().getFluid().isSame(VEFluids.CRUDE_OIL_REG.get()), "fluid");
+        helper.assertTrue(loaded.getFluids().getFirst().getFluid() == VEFluids.CRUDE_OIL_REG.get(), "fluid");
         helper.assertValueEqual(loaded.getFluids().getFirst().getAmount(), 50_000, "amount");
         GameTestLog.pass(helper, "deposit_saved_data_round_trip", "");
     }

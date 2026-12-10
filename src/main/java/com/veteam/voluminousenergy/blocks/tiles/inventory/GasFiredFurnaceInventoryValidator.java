@@ -16,7 +16,7 @@ public class GasFiredFurnaceInventoryValidator extends FurnaceInventoryValidator
 
         if (slot == 0) {
             if (stack.getItem() instanceof BucketItem item) {
-                return item.content.isSame(Fluids.EMPTY) || CombustibleFluidsData.isCombustible(item.content);
+                return item.content == Fluids.EMPTY || CombustibleFluidsData.isCombustible(item.content);
             }
             return false;
         }

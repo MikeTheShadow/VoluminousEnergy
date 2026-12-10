@@ -12,11 +12,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.neoforged.neoforge.common.SoundActions;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
 public class Mercury {
     public static final Identifier MERCURY_STILL_TEXTURE = Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "block/fluids/mercury_still");
@@ -25,18 +24,12 @@ public class Mercury {
     public static Block.Properties stdProp = Block.Properties.of().setId(VERegistryHelper.currentBlockId()).noCollision().strength(100.0F).noLootTable().replaceable().pushReaction(PushReaction.POPPED).liquid();
 
     public static FlowingFluid MERCURY;
-    public static FlowingFluid FLOWING_MERCURY;
     public static PoisonousFlowingFluidBlock MERCURY_BLOCK;
     public static Item MERCURY_BUCKET;
 
     public static FlowingFluid MercuryFluid() {
-        MERCURY = new BaseFlowingFluid.Source(Mercury.properties);
+        MERCURY = new VEFlowingFluid(Mercury.properties, () -> MERCURY_BLOCK, Mercury.traits);
         return MERCURY;
-    }
-
-    public static FlowingFluid FlowingMercuryFluid() {
-        FLOWING_MERCURY = new BaseFlowingFluid.Flowing(Mercury.properties);
-        return FLOWING_MERCURY;
     }
 
     public static PoisonousFlowingFluidBlock FlowingMercuryBlock() {
@@ -50,31 +43,17 @@ public class Mercury {
     }
 
 
-    public static final VEFluidType MERCURY_FLUID_TYPE = new VEFluidType(FluidType.Properties.create()
+    public static final VEFluidTraits traits = new VEFluidTraits(VEFluidPhysics.MERCURY, 13534, 0xC7C7C7, MERCURY_STILL_TEXTURE, MERCURY_FLOWING_TEXTURE);
+
+    public static final Fluid.Properties properties = VEFlowingFluid.properties("mercury")
             .adjacentPathType(PathType.WATER)
-            .canConvertToSource(false)
             .canDrown(false)
             .canExtinguish(false)
             .canHydrate(false)
             .canPushEntity(false)
-            .canConvertToSource(false)
-            .canSwim(false)
-            .lightLevel(0)
-            .density(13534)
-            .temperature(300)
-            .viscosity(1530)
-            .motionScale(0)
-            .fallDistanceModifier(0)
+            .lightEmission(0)
+            .fallDistanceMultiplier(0)
             .rarity(Rarity.COMMON)
             .supportsBoating(false)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY),
-            VEFluidPhysics.MERCURY,
-            0xC7C7C7,
-            MERCURY_STILL_TEXTURE,
-            MERCURY_FLOWING_TEXTURE
-    );
-
-    public static final BaseFlowingFluid.Properties properties = new BaseFlowingFluid.Properties(() -> MERCURY_FLUID_TYPE, () -> MERCURY, () -> FLOWING_MERCURY)
-            .block(() -> MERCURY_BLOCK).bucket(() -> MERCURY_BUCKET);
-
+            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY);
 }

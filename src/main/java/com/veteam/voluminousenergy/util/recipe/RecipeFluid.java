@@ -40,7 +40,7 @@ public class RecipeFluid {
             return true;
         }
 
-        if (amount != fluidStack.getAmount() || !fluidStack.getFluid().isSame(fluid)) {
+        if (amount != fluidStack.getAmount() || fluidStack.getFluid() != fluid) {
             amount = fluidStack.getAmount();
             fluid = fluidStack.getFluid();
             return true;

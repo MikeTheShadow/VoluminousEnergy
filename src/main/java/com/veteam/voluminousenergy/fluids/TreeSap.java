@@ -11,11 +11,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.neoforged.neoforge.common.SoundActions;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 
 public class TreeSap {
     public static final Identifier TREE_SAP_STILL_TEXTURE = Identifier.fromNamespaceAndPath(VoluminousEnergy.MODID, "block/fluids/tree_sap_still");
@@ -24,18 +23,12 @@ public class TreeSap {
     public static Block.Properties stdProp = Block.Properties.of().setId(VERegistryHelper.currentBlockId()).noCollision().strength(100.0F).noLootTable().replaceable().pushReaction(PushReaction.POPPED).liquid();
 
     public static FlowingFluid TREE_SAP;
-    public static FlowingFluid FLOWING_TREE_SAP;
     public static VEFlowingFluidBlock TREE_SAP_BLOCK;
     public static Item TREE_SAP_BUCKET;
 
     public static FlowingFluid TreeSapFluid() {
-        TREE_SAP = new BaseFlowingFluid.Source(TreeSap.properties);
+        TREE_SAP = new VEFlowingFluid(TreeSap.properties, () -> TREE_SAP_BLOCK, TreeSap.traits);
         return TREE_SAP;
-    }
-
-    public static FlowingFluid FlowingTreeSapFluid() {
-        FLOWING_TREE_SAP = new BaseFlowingFluid.Flowing(TreeSap.properties);
-        return FLOWING_TREE_SAP;
     }
 
     public static VEFlowingFluidBlock FlowingTreeSapBlock() {
@@ -49,31 +42,17 @@ public class TreeSap {
     }
 
 
-    public static final VEFluidType TREE_SAP_FLUID_TYPE = new VEFluidType(FluidType.Properties.create()
+    public static final VEFluidTraits traits = new VEFluidTraits(VEFluidPhysics.STICKY, 1050, 0x5D430F, TREE_SAP_STILL_TEXTURE, TREE_SAP_FLOWING_TEXTURE);
+
+    public static final Fluid.Properties properties = VEFlowingFluid.properties("tree_sap")
             .adjacentPathType(PathType.WATER)
-            .canConvertToSource(false)
             .canDrown(true)
             .canExtinguish(false)
             .canHydrate(false)
             .canPushEntity(false)
-            .canConvertToSource(false)
-            .canSwim(false)
-            .lightLevel(0)
-            .density(1050)
-            .temperature(300)
-            .viscosity(2000000)
-            .motionScale(0)
-            .fallDistanceModifier(0)
+            .lightEmission(0)
+            .fallDistanceMultiplier(0)
             .rarity(Rarity.COMMON)
             .supportsBoating(false)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY),
-            VEFluidPhysics.STICKY,
-            0x5D430F,
-            TREE_SAP_STILL_TEXTURE,
-            TREE_SAP_FLOWING_TEXTURE
-    );
-
-    public static final BaseFlowingFluid.Properties properties = new BaseFlowingFluid.Properties(() -> TREE_SAP_FLUID_TYPE, () -> TREE_SAP, () -> FLOWING_TREE_SAP)
-            .block(() -> TREE_SAP_BLOCK).bucket(() -> TREE_SAP_BUCKET);
-
+            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY);
 }

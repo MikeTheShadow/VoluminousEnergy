@@ -9,8 +9,7 @@ burns as a combustion fuel.
 ## Requirements
 
 ### Requirement: Natural Gas registry ids
-The mod SHALL register Natural Gas under these ids: source fluid `voluminousenergy:natural_gas`, flowing
-fluid `voluminousenergy:flowing_natural_gas`, fluid type `voluminousenergy:natural_gas`, fluid block
+The mod SHALL register Natural Gas under these ids: fluid `voluminousenergy:natural_gas`, fluid block
 `voluminousenergy:natural_gas_block`, and bucket item `voluminousenergy:natural_gas_bucket`. The bucket
 SHALL stack to 1 and leave an empty bucket when used as a crafting ingredient.
 
@@ -89,7 +88,7 @@ Natural Gas and the oxidizer's own per-burn amount.
 - **THEN** after `/reload` the Combustion Generator uses the datapack's value for Natural Gas
 
 ### Requirement: Natural Gas names
-The fluid, fluid type, block, and bucket SHALL have English names "Natural Gas" and "Natural Gas Bucket",
+The fluid, block, and bucket SHALL have English names "Natural Gas" and "Natural Gas Bucket",
 and Japanese names "天然ガス" and "天然ガスバケツ".
 
 #### Scenario: English tooltip

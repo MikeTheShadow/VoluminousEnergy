@@ -3,8 +3,7 @@ package com.veteam.voluminousenergy.events;
 import com.veteam.voluminousenergy.VoluminousEnergy;
 import com.veteam.voluminousenergy.blocks.blocks.VEBlocks;
 import com.veteam.voluminousenergy.blocks.tiles.VETileEntity;
-import com.veteam.voluminousenergy.client.renderers.entity.LaserBlockEntityRenderer;
-import com.veteam.voluminousenergy.fluids.VEFluidType;
+import com.veteam.voluminousenergy.fluids.VEFlowingFluid;
 import com.veteam.voluminousenergy.items.VEItems;
 import com.veteam.voluminousenergy.items.batteries.VEEnergyItem;
 import com.veteam.voluminousenergy.items.data.CombustibleFluidsData;
@@ -34,7 +33,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.entity.living.LivingBreatheEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDrownEvent;
@@ -54,11 +52,6 @@ import java.util.Optional;
 @EventBusSubscriber(modid = VoluminousEnergy.MODID)
 public class VEGenericListener {
     private static final int OPEN_AIR_REFILL_PER_TICK = 4;
-
-    @SubscribeEvent
-    private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(VEBlocks.DIMENSIONAL_LASER.tile().get(), LaserBlockEntityRenderer::new);
-    }
 
     @SubscribeEvent
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
@@ -187,10 +180,10 @@ public class VEGenericListener {
     @SubscribeEvent
     public static void onLivingBreathe(LivingBreatheEvent event) {
         LivingEntity entity = event.getEntity();
-        if (!(entity.getFluidInteraction().getFirstEyeInFluid() instanceof VEFluidType fluidType) || !fluidType.getPhysics().isGas()) {
+        if (!(entity.getFluidInteraction().getFirstEyeInFluid() instanceof VEFlowingFluid fluid) || !fluid.getTraits().physics().isGas()) {
             return;
         }
-        if (!entity.canDrownInFluidType(fluidType)) {
+        if (!fluid.canDrownIn(entity)) {
             event.setCanBreathe(true);
             event.setRefillAirAmount(OPEN_AIR_REFILL_PER_TICK);
             return;
@@ -204,7 +197,7 @@ public class VEGenericListener {
     @SubscribeEvent
     public static void onLivingDrown(LivingDrownEvent event) {
         LivingEntity entity = event.getEntity();
-        if (!(entity.getFluidInteraction().getFirstEyeInFluid() instanceof VEFluidType fluidType) || !fluidType.getPhysics().isGas()) {
+        if (!(entity.getFluidInteraction().getFirstEyeInFluid() instanceof VEFlowingFluid fluid) || !fluid.getTraits().physics().isGas()) {
             return;
         }
         event.setBubbleCount(0);

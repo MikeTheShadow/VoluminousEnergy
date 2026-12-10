@@ -53,7 +53,7 @@ public class SolarPanelProcessor implements AbstractRecipeProcessor {
             celestialAngle = (2 * ((float) Math.PI) - celestialAngle);
 
         float intensity = Mth.cos(0.2f + (celestialAngle / 1.2f));
-        intensity = Mth.clamp(intensity, 0, 1);
+        intensity = Math.clamp(intensity, 0.0F, 1.0F);
 
         if (intensity > 0.1f) {
             intensity = intensity * 1.5f;

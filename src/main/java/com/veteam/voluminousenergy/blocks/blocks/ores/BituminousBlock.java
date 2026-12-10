@@ -3,7 +3,7 @@ package com.veteam.voluminousenergy.blocks.blocks.ores;
 import com.veteam.voluminousenergy.blocks.blocks.VEBlock;
 import com.veteam.voluminousenergy.datagen.VETagDataGenerator;
 import com.veteam.voluminousenergy.util.VERegistryHelper;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
 
@@ -16,7 +16,7 @@ public class BituminousBlock extends VEBlock {
         super(Properties.of().setId(VERegistryHelper.currentBlockId())
                 .mapColor(MapColor.COLOR_BLACK)
                 .instrument(NoteBlockInstrument.SNARE)
-                .sound(SoundType.GRAVEL)
+                .sound(BlockSoundSets.GRAVEL)
                 .strength(0.6F)
                 .requiresCorrectToolForDrops()
         );

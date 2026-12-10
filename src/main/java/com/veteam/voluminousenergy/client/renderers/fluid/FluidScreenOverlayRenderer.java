@@ -1,8 +1,8 @@
 package com.veteam.voluminousenergy.client.renderers.fluid;
 
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.Lightmap;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.ScreenEffectRenderer;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -20,7 +20,7 @@ import net.neoforged.neoforge.client.CustomBlockScreenEffectRenderer;
  */
 public class FluidScreenOverlayRenderer {
     private static final Identifier UNDERWATER_TEXTURE = Identifier.withDefaultNamespace("textures/misc/underwater.png");
-    private static final RenderType SCREEN_TINT = RenderType.create("voluminousenergy_screen_tint", RenderSetup.builder(RenderPipelines.GUI).createRenderSetup());
+    private static final RenderType SCREEN_TINT = RenderType.create("voluminousenergy_screen_tint", RenderSetup.nonOitBuilder(GuiPipeline.DEFAULT.pipeline()).createRenderSetup());
     private static final float TEXTURE_REPEAT = 4.0F;
     private static final float TEXTURE_SCROLL_RATE = 64.0F;
     private static final float QUAD_DEPTH = -0.5F;
