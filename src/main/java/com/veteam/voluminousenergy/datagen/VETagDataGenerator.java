@@ -47,7 +47,7 @@ public class VETagDataGenerator extends BlockTagsProvider {
     private static ArrayList<Block> incorrectForSolarium = new ArrayList<>();
 
     public VETagDataGenerator(PackOutput packOutput, CompletableFuture<HolderLookup.Provider> lookupProvider) {
-        super(packOutput, lookupProvider, VoluminousEnergy.MODID);
+        super(packOutput, lookupProvider);
     }
 
     @Override

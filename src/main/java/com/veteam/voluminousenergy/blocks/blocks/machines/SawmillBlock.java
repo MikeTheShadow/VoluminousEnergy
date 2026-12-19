@@ -59,7 +59,7 @@ public class SawmillBlock extends VEBlock implements EntityBlock { // Based on t
         if (!world.isClientSide()) {
             BlockEntity tileEntity = world.getBlockEntity(pos);
             if (tileEntity instanceof MenuProvider menuProvider && player instanceof ServerPlayer serverPlayer) {
-                serverPlayer.openMenu(menuProvider, tileEntity.getBlockPos());
+                serverPlayer.openMenu(menuProvider);
             } else {
                 throw new IllegalStateException(this.getClass().getName() + " named container provider is missing!");
             }
@@ -73,7 +73,7 @@ public class SawmillBlock extends VEBlock implements EntityBlock { // Based on t
         if (world.isClientSide()) return InteractionResult.SUCCESS;
         BlockEntity tileEntity = world.getBlockEntity(pos);
         if (tileEntity instanceof MenuProvider menuProvider && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(menuProvider, tileEntity.getBlockPos());
+            serverPlayer.openMenu(menuProvider);
         } else {
             throw new IllegalStateException(this.getClass().getName() + " named container provider is missing!");
         }

@@ -20,6 +20,7 @@ import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.Identifier;
@@ -113,7 +114,7 @@ public abstract class VETileEntity extends BlockEntity implements MenuProvider {
         if (input.getItem() instanceof BucketItem && input.getItem() != Items.BUCKET) {
             if ((output.getItem() == Items.BUCKET && output.getCount() < 16)
                     || checkOutputSlotForEmptyOrBucket(output)) {
-                Fluid fluid = ((BucketItem) input.getItem()).content;
+                Fluid fluid = ((BucketItem) input.getItem()).getContent();
 
                 if (inputTank.isEmpty()
                         || FluidStack.isSameFluidSameComponents(inputTank.getFluid(), new FluidStack(fluid, 1000))
@@ -594,6 +595,14 @@ public abstract class VETileEntity extends BlockEntity implements MenuProvider {
     @Override
     public abstract AbstractContainerMenu createMenu(int id, @NotNull Inventory playerInventory,
             @NotNull Player player);
+
+    /**
+     * Sends this tile's position, which the client reads to build the matching menu.
+     */
+    @Override
+    public void writeClientSideData(@NotNull AbstractContainerMenu menu, @NotNull RegistryFriendlyByteBuf buffer) {
+        buffer.writeBlockPos(this.getBlockPos());
+    }
 
     /**
      * We do a null check on inventory so this can be null. Might change though
