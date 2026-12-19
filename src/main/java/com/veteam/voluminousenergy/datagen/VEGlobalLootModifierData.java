@@ -1,6 +1,5 @@
 package com.veteam.voluminousenergy.datagen;
 
-import com.veteam.voluminousenergy.VoluminousEnergy;
 import com.veteam.voluminousenergy.items.VEItems;
 import com.veteam.voluminousenergy.loot.modifiers.AnimalFatLootModifier;
 import com.veteam.voluminousenergy.loot.modifiers.MysteriousMultiplierModifier;
@@ -32,7 +31,7 @@ public class VEGlobalLootModifierData extends GlobalLootModifierProvider {
     CompletableFuture<HolderLookup.Provider> provider;
 
     public VEGlobalLootModifierData(PackOutput packOutput, CompletableFuture<HolderLookup.Provider> provider) {
-        super(packOutput, provider, VoluminousEnergy.MODID);
+        super(packOutput, provider);
         this.provider = provider;
     }
 

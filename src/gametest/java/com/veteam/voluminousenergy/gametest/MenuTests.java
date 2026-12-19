@@ -18,13 +18,22 @@ import com.veteam.voluminousenergy.tools.networking.packets.DirectionButtonPacke
 import com.veteam.voluminousenergy.tools.networking.packets.TankDirectionPacket;
 import com.veteam.voluminousenergy.tools.networking.packets.TankDirectionPacket.TankDirectionPayload;
 import com.veteam.voluminousenergy.util.VEDataComponents;
+import io.netty.buffer.Unpooled;
+import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -36,6 +45,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.payload.AdvancedOpenScreenPayload;
 import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
@@ -81,6 +93,7 @@ public class MenuTests {
         tests.add(GameTestDefinition.of("menu_power_screen_overflow_and_zero_max", 20, MenuTests::powerScreenOverflowAndZeroMax));
         tests.add(GameTestDefinition.of("menu_tank_direction_ignores_ignore_direction_tank", 20, MenuTests::tankDirectionIgnoresIgnoreDirectionTank));
         tests.add(GameTestDefinition.of("menu_direction_packet_null_container", 20, MenuTests::directionPacketNullContainer));
+        tests.add(GameTestDefinition.large("menu_opens_for_used_block", 20, MenuTests::opensForUsedBlock));
     }
 
     private static AbstractContainerMenu open(VETileEntity tile, ServerPlayer player) {
@@ -501,6 +514,53 @@ public class MenuTests {
     private static ItemStack named(ItemStack stack, String name) {
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(name));
         return stack;
+    }
+
+    /**
+     * Using each machine or tank block opens its menu and sends that block's position to the client.
+     */
+    private static void opensForUsedBlock(GameTestHelper helper) {
+        ServerPlayer player = MachineKit.mockPlayer(helper);
+        List<CustomPacketPayload> payloads = recordPayloads(helper, player);
+        List<Block> machines = MachineKit.machineBlocks();
+        for (int index = 0; index < machines.size(); index++) {
+            BlockPos pos = new BlockPos(1 + index % 7, 1, 1 + index / 7 % 7);
+            MachineKit.place(helper, pos, machines.get(index));
+            BlockPos worldPos = helper.absolutePos(pos);
+            String name = MachineKit.name(machines.get(index));
+            player.containerMenu = player.inventoryMenu;
+            payloads.clear();
+            BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(worldPos), Direction.UP, worldPos, false);
+            helper.getLevel().getBlockState(worldPos).useWithoutItem(helper.getLevel(), player, hit);
+            helper.assertTrue(player.containerMenu instanceof VEContainer, name + " did not open its menu");
+            helper.assertTrue(payloads.size() == 1 && payloads.getFirst() instanceof AdvancedOpenScreenPayload,
+                    name + " sent " + payloads + " instead of one open-screen payload");
+            byte[] data = ((AdvancedOpenScreenPayload) payloads.getFirst()).additionalData();
+            BlockPos sentPos = new FriendlyByteBuf(Unpooled.wrappedBuffer(data)).readBlockPos();
+            GameTestLog.assertEqual(helper, sentPos, worldPos, name + " position sent to the client");
+        }
+        GameTestLog.pass(helper, "menu_opens_for_used_block", "machines=" + machines.size());
+    }
+
+    /**
+     * Gives the mock player a connection that drops packets and records custom payloads in the returned list.
+     */
+    private static List<CustomPacketPayload> recordPayloads(GameTestHelper helper, ServerPlayer player) {
+        List<CustomPacketPayload> payloads = new ArrayList<>();
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(player.getGameProfile(), false);
+        player.connection = new ServerGamePacketListenerImpl(helper.getLevel().getServer(), connection, player, cookie) {
+            @Override
+            public void send(Packet<?> packet) {
+            }
+
+            @Override
+            public void send(CustomPacketPayload payload) {
+                payloads.add(payload);
+            }
+        };
+        return payloads;
     }
 
     private static int findMultitool(Inventory inventory) {

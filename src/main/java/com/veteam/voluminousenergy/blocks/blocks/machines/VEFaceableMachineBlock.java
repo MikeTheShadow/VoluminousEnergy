@@ -33,7 +33,7 @@ public abstract class VEFaceableMachineBlock extends FaceableBlock implements En
         if (world.isClientSide()) return InteractionResult.SUCCESS;
         BlockEntity tileEntity = world.getBlockEntity(pos);
         if (tileEntity instanceof MenuProvider menuProvider && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(menuProvider, tileEntity.getBlockPos());
+            serverPlayer.openMenu(menuProvider);
         } else {
             throw new IllegalStateException(this.getClass().getName() + " named container provider is missing!");
         }

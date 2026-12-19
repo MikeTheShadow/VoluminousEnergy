@@ -89,10 +89,10 @@ public class VEItemStackHandler extends ItemStacksResourceHandler {
         }
 
         if (manager.getSlotType() == SlotType.FLUID_INPUT && stack.getItem() instanceof BucketItem bucketItem) {
-            if (bucketItem.content == Fluids.EMPTY)
+            if (bucketItem.getContent() == Fluids.EMPTY)
                 return true;
             VERelationalTank tank = tileEntity.getRelationalTanks().get(manager.getTankId());
-            return MultiFluidSlotWrapper.acceptsFluid(tileEntity, tank, new FluidStack(bucketItem.content, 1000));
+            return MultiFluidSlotWrapper.acceptsFluid(tileEntity, tank, new FluidStack(bucketItem.getContent(), 1000));
         } else if (manager.getSlotType() == SlotType.INPUT || manager.getSlotType() == SlotType.OUTPUT) {
             for (VERecipe recipe : recipes) {
                 if (recipe.getParser().canInsertItem(slot, stack)) {

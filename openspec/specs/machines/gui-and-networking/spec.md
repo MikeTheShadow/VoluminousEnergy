@@ -46,3 +46,14 @@ All 27 machine and tank screens SHALL render their background once per frame, hi
 #### Scenario: Tank holding 250 mB
 - **WHEN** a player hovers over a tank holding 250 mB of Water
 - **THEN** the tooltip shows `250 mB`, not `250.0 mB`
+
+### Requirement: Using a machine or tank opens the screen of that block
+When a player uses a machine or tank block, the server SHALL open that block's menu and send the block's position to the client, so the screen shows the contents of the block that was used.
+
+#### Scenario: Opening each machine and tank
+- **WHEN** a player uses each Voluminous Energy machine and tank block in turn
+- **THEN** each one opens its menu and the client receives the position of that block
+
+#### Scenario: Two Crushers side by side
+- **WHEN** two Crushers stand next to each other, only the left one holds Cobblestone, and a player opens the right one
+- **THEN** the screen shows an empty input slot

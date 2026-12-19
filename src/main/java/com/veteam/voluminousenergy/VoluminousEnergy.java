@@ -20,9 +20,6 @@ import com.veteam.voluminousenergy.util.VEDataComponents;
 import com.veteam.voluminousenergy.world.feature.VEFeatures;
 import com.veteam.voluminousenergy.world.modifiers.VEModifiers;
 import net.minecraft.client.core.registries.ClientRegistries;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.data.DataGenerator;
-import net.minecraft.data.PackOutput;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -41,7 +38,6 @@ import org.apache.logging.log4j.Logger;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.concurrent.CompletableFuture;
 
 @Mod(VoluminousEnergy.MODID)
 public class VoluminousEnergy {
@@ -132,12 +128,8 @@ public class VoluminousEnergy {
 
         @SubscribeEvent
         public static void onGatherData(GatherDataEvent.Client event) {
-            DataGenerator dataGenerator = event.getGenerator();
-            PackOutput packOutput = dataGenerator.getPackOutput();
-            CompletableFuture<HolderLookup.Provider> lookupProvider = event.getReloadableLookupProvider();
-
-            event.addProvider(new VETagDataGenerator(packOutput, lookupProvider));
-            event.addProvider(new VEGlobalLootModifierData(packOutput, lookupProvider));
+            event.addProvider(VETagDataGenerator::new);
+            event.addProvider(VEGlobalLootModifierData::new);
         }
     }
 }

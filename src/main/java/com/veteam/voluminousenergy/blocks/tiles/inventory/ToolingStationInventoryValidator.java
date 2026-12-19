@@ -14,8 +14,8 @@ public class ToolingStationInventoryValidator implements AbstractItemStackValida
     public boolean allowItemInsertion(int slot, ItemStack stack, VETileEntity tile) {
         if(slot == 0 || slot == 1) {
             if(!(stack.getItem() instanceof BucketItem bucketItem)) return false;
-            if(bucketItem.content == Fluids.EMPTY) return true;
-            if(slot == 0) return CombustibleFluidsData.isCombustible(bucketItem.content);
+            if(bucketItem.getContent() == Fluids.EMPTY) return true;
+            if(slot == 0) return CombustibleFluidsData.isCombustible(bucketItem.getContent());
             return true;
         }
         if(slot == 2) {
